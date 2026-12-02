@@ -47,13 +47,19 @@ public class AddressBookManager extends Manager {
                 Contact.class);
     }
 
+    /** Returns the matching contact, or null if the response contains no contacts. */
     public Contact getContact(Number addressID) throws APIException {
         URIBuilder builder = Manager.defaultBuilder(ADDRESS_BOOK_EP);
-        builder.setParameter("address_id", "'" + addressID.toString() + "'");
-        return this.makeRequest(RequestMethod.GET, builder, "", ContactsResponse.class).getResults().get(0);
+        builder.setParameter("address_id", addressID.toString());
+        ContactsResponse response = this.makeRequest(RequestMethod.GET, builder, "", ContactsResponse.class);
+        List<Contact> contacts = response == null ? null : response.getResults();
+        return contacts == null || contacts.isEmpty() ? null : contacts.get(0);
     }
 
     public List<Contact> getContacts(ContactsRequest request) throws APIException {
+        if (request == null) {
+            throw new IllegalArgumentException("A contacts request is required");
+        }
         URIBuilder builder = Manager.defaultBuilder(ADDRESS_BOOK_EP);
         if (request.getAddressIds() != null && !request.getAddressIds().isEmpty()) {
             StringBuilder addresses = new StringBuilder();
