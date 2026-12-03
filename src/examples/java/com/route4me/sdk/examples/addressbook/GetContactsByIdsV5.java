@@ -28,7 +28,7 @@ public class GetContactsByIdsV5 {
         }
         try (AddressBookManagerV5 manager = new AddressBookManagerV5(System.getenv("R4M_API_KEY"))) {
             AddressBookContactsResponse response = manager.getContactsByIds(contactIds);
-            if (response.getResults() != null) {
+            if (response != null && response.getResults() != null) {
                 for (AddressBookContactV5 contact : response.getResults()) {
                     System.out.println("Contact " + contact.getAddressId() + ": " + contact.getAddress1());
                 }
