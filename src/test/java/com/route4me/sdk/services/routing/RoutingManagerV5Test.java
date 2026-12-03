@@ -1,6 +1,7 @@
 package com.route4me.sdk.services.routing;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.route4me.sdk.services.routing.search.RouteSearchResult;
 import com.route4me.sdk.testsupport.CapturedRequest;
 import com.route4me.sdk.testsupport.MockHttp;
@@ -89,6 +90,77 @@ public class RoutingManagerV5Test {
         assertEquals("3600", page.getData().get(0).getActualTravelTime());
         assertEquals("page-2", page.getLinks().getNext());
         assertEquals(Integer.valueOf(1), page.getMeta().getTotal());
+    }
+
+    @Test
+    public void getRoutesByFilterPostsGeneralFiltersToV51AndReadsThePage() throws Exception {
+        RoutingManagerV5 manager = manager();
+        http.respond(200, json("{'data':[{'route_id':'" + ROUTE_ID + "','member_id':3000000000,"
+                + "'organization_id':3000000001,'root_member_id':3000000002,'custom_data':{'customer':'Example'}}],"
+                + "'links':{'next':'page-3'},'meta':{'current_page':2,'total':41},'route_ids':['" + ROUTE_ID + "']}"));
+        Map<String, Object> filters = new HashMap<>();
+        filters.put("created_date", Arrays.asList("2026-10-01", "2026-10-31"));
+        filters.put("route_id", ROUTE_ID);
+        filters.put("member_id", 3000000000L);
+        filters.put("vehicle_ids", Arrays.asList("VEHICLE-A", "VEHICLE-B"));
+        filters.put("member_ids", Arrays.asList(3000000000L, 3000000001L));
+        filters.put("approved_to_execute", false);
+        filters.put("trip_distance", Arrays.asList(0.0, 42.5));
+        RouteFilterRequest request = new RouteFilterRequest()
+                .setFilters(filters)
+                .setSearchQuery("Morning")
+                .setPage(2)
+                .setPerPage(20)
+                .setOrderBy(Collections.singletonList(Arrays.asList("created_timestamp", "desc")))
+                .setTimezone("America/New_York");
+
+        JsonObject page = manager.getRoutesByFilter(request);
+
+        CapturedRequest sent = http.request().assertEndpoint("POST", HOST, "/modules/api/v5.1/routes")
+                .assertApiKeyAsBearer().assertContentType("application/json")
+                .assertNoQuery("created_date").assertNoQuery("search_query").assertNoQuery("page")
+                .assertNoQuery("per_page").assertNoQuery("timezone")
+                .assertJson("filters.created_date[0]", "2026-10-01")
+                .assertJson("filters.created_date[1]", "2026-10-31")
+                .assertJson("filters.route_id", ROUTE_ID)
+                .assertJson("filters.member_id", 3000000000L)
+                .assertJson("filters.vehicle_ids[1]", "VEHICLE-B")
+                .assertJson("filters.member_ids[1]", 3000000001L)
+                .assertJson("filters.approved_to_execute", false)
+                .assertJson("filters.trip_distance[0]", 0.0)
+                .assertJson("filters.trip_distance[1]", 42.5)
+                .assertJson("search_query", "Morning")
+                .assertJson("page", 2).assertJson("per_page", 20)
+                .assertJson("order_by[0][0]", "created_timestamp").assertJson("order_by[0][1]", "desc")
+                .assertJson("timezone", "America/New_York")
+                .assertJsonLacks("filters.schedule_date", "query", "group_by", "fields");
+        assertEquals(6, sent.jsonKeys().size());
+        JsonObject route = page.getAsJsonArray("data").get(0).getAsJsonObject();
+        assertEquals(ROUTE_ID, route.get("route_id").getAsString());
+        assertEquals(3000000000L, route.get("member_id").getAsLong());
+        assertEquals(3000000001L, route.get("organization_id").getAsLong());
+        assertEquals(3000000002L, route.get("root_member_id").getAsLong());
+        assertEquals("Example", route.getAsJsonObject("custom_data").get("customer").getAsString());
+        assertEquals("page-3", page.getAsJsonObject("links").get("next").getAsString());
+        assertEquals(2, page.getAsJsonObject("meta").get("current_page").getAsInt());
+        assertEquals(41, page.getAsJsonObject("meta").get("total").getAsInt());
+        assertEquals(ROUTE_ID, page.getAsJsonArray("route_ids").get(0).getAsString());
+    }
+
+    @Test
+    public void getRoutesByFilterOmitsUnsetOptions() throws Exception {
+        RoutingManagerV5 manager = manager();
+        http.respondToAll(200, json("{'data':[], 'links':{}, 'meta':{'total':0}}"));
+
+        JsonObject page = manager.getRoutesByFilter(null);
+        manager.getRoutesByFilter(new RouteFilterRequest().setSearchQuery("Morning"));
+
+        assertTrue(http.request(0).assertEndpoint("POST", HOST, "/modules/api/v5.1/routes").jsonKeys().isEmpty());
+        CapturedRequest search = http.request(1).assertEndpoint("POST", HOST, "/modules/api/v5.1/routes")
+                .assertJson("search_query", "Morning");
+        assertEquals(Collections.singleton("search_query"), search.jsonKeys());
+        assertEquals(0, page.getAsJsonArray("data").size());
+        assertEquals(0, page.getAsJsonObject("meta").get("total").getAsInt());
     }
 
     @Test
