@@ -321,12 +321,13 @@ public class RoutingManager extends Manager {
      * @param routeId the route ID
      * @param routeDestinationId the route destination ID
      * @return the address
+     * @throws IllegalArgumentException if {@code routeDestinationId} is {@code null}; nothing is sent
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
      */
     public Address getAddress(String routeId, Number routeDestinationId) throws APIException {
         URIBuilder builder = Manager.defaultBuilder(ADDRESS_EP);
         builder.setParameter("route_id", routeId);
-        builder.setParameter("route_destination_id", routeDestinationId.toString());
+        builder.setParameter("route_destination_id", destinationId(routeDestinationId));
         return this.makeRequest(RequestMethod.GET, builder, "", Address.class);
     }
 
@@ -339,6 +340,7 @@ public class RoutingManager extends Manager {
      * @param afterRouteDestinationId the destination of that route to put it after; {@code null} leaves
      *     {@code after_destination_id} out
      * @return whether it moved
+     * @throws IllegalArgumentException if {@code routeDestinationId} is {@code null}; nothing is sent
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
      */
     public MovedAddressesResponse moveAddresses(Number routeDestinationId, String toRouteId,
@@ -346,7 +348,7 @@ public class RoutingManager extends Manager {
         URIBuilder builder = Manager.defaultBuilder(MOVE_ADDRESS);
         List<NameValuePair> body = new ArrayList<>();
         body.add(new BasicNameValuePair("to_route_id", toRouteId));
-        body.add(new BasicNameValuePair("route_destination_id", routeDestinationId.toString()));
+        body.add(new BasicNameValuePair("route_destination_id", destinationId(routeDestinationId)));
         if (afterRouteDestinationId != null) {
             body.add(new BasicNameValuePair("after_destination_id", afterRouteDestinationId.toString()));
         }
@@ -360,6 +362,7 @@ public class RoutingManager extends Manager {
      * @param routeDestinationId the destination to move
      * @param toRouteId the route to move it to
      * @return whether it moved
+     * @throws IllegalArgumentException if {@code routeDestinationId} is {@code null}; nothing is sent
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
      */
     public MovedAddressesResponse moveAddresses(Number routeDestinationId,
@@ -373,12 +376,13 @@ public class RoutingManager extends Manager {
      *
      * @param routeId the route ID
      * @param routeDestinationId the route destination ID
+     * @throws IllegalArgumentException if {@code routeDestinationId} is {@code null}; nothing is sent
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
      */
     public void deleteAddress(String routeId, Number routeDestinationId) throws APIException {
         URIBuilder builder = Manager.defaultBuilder(ADDRESS_EP);
         builder.setParameter("route_id", routeId);
-        builder.setParameter("route_destination_id", routeDestinationId.toString());
+        builder.setParameter("route_destination_id", destinationId(routeDestinationId));
         this.makeRequest(RequestMethod.DELETE, builder, "", null);
     }
 
@@ -388,13 +392,14 @@ public class RoutingManager extends Manager {
      *
      * @param optimizationProblemId the optimization ID
      * @param routeDestinationId the route destination ID
+     * @throws IllegalArgumentException if {@code routeDestinationId} is {@code null}; nothing is sent
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
      */
     public void deleteAddressFromOptimization(String optimizationProblemId, Number routeDestinationId)
             throws APIException {
         URIBuilder builder = Manager.defaultBuilder(ADDRESS_EP);
         builder.setParameter("optimization_problem_id", optimizationProblemId);
-        builder.setParameter("route_destination_id", routeDestinationId.toString());
+        builder.setParameter("route_destination_id", destinationId(routeDestinationId));
         this.makeRequest(RequestMethod.DELETE, builder, "", null);
     }
 
@@ -407,14 +412,29 @@ public class RoutingManager extends Manager {
      * @param routeDestinationId the route destination ID
      * @param dataObj the new values
      * @return the updated address
+     * @throws IllegalArgumentException if {@code routeDestinationId} is {@code null}; nothing is sent
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
      */
     public Address updateAddressAttribute(String routeId, Number routeDestinationId, Address dataObj)
             throws APIException {
         URIBuilder builder = Manager.defaultBuilder(ADDRESS_EP);
         builder.setParameter("route_id", routeId);
-        builder.setParameter("route_destination_id", routeDestinationId.toString());
+        builder.setParameter("route_destination_id", destinationId(routeDestinationId));
         return this.makeRequest(RequestMethod.PUT, builder, this.gson.toJson(dataObj), Address.class);
+    }
+
+    /**
+     * Validates and formats the required ID of a route destination.
+     *
+     * @param routeDestinationId the destination ID
+     * @return the ID as text
+     * @throws IllegalArgumentException if the ID is {@code null}
+     */
+    private static String destinationId(Number routeDestinationId) {
+        if (routeDestinationId == null) {
+            throw new IllegalArgumentException("The route destination ID is required");
+        }
+        return routeDestinationId.toString();
     }
 
     /**

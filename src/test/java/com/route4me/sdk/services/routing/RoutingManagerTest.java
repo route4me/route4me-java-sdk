@@ -380,6 +380,23 @@ public class RoutingManagerTest {
     }
 
     @Test
+    public void addressOperationsRejectNullDestinationIdsWithoutSendingRequests() {
+        RoutingManager manager = manager();
+
+        IllegalArgumentException error = http.expectThrows(IllegalArgumentException.class,
+                () -> manager.getAddress("ROUTE-A1", null));
+        assertEquals("The route destination ID is required", error.getMessage());
+        http.expectThrows(IllegalArgumentException.class, () -> manager.moveAddresses(null, "ROUTE-B1", 7001));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.moveAddresses(null, "ROUTE-B1"));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.deleteAddress("ROUTE-A1", null));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.deleteAddressFromOptimization("OPT-1", null));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.updateAddressAttribute("ROUTE-A1", null, new Address()));
+
+        http.assertNoRequests();
+    }
+
+    @Test
     public void getAddressSendsRouteAndDestinationIds() throws Exception {
         RoutingManager manager = manager();
         http.respond(200, json("{'route_destination_id':5002,'address':'200 Sample Ave','lat':40.2,'lng':-74.2}"));
