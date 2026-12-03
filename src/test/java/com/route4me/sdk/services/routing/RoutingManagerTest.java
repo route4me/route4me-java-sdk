@@ -1,6 +1,7 @@
 package com.route4me.sdk.services.routing;
 
 import com.google.gson.JsonElement;
+import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.services.routing.balance.Balance;
 import com.route4me.sdk.services.routing.balance.BalanceMode;
 import com.route4me.sdk.services.routing.search.RouteSearchResult;
@@ -209,6 +210,92 @@ public class RoutingManagerTest {
 
         http.request().assertQuery("optimization_problem_id", "OPT-1").assertQuery("reoptimize", "1")
                 .assertNoQuery("show_directions");
+    }
+
+    @Test
+    public void updateOptimizationDestinationSendsExplicitIdsAndAFlatAddressBody() throws Exception {
+        RoutingManager manager = manager();
+        http.respondWithFixture(200, "optimization.json");
+        Address address = new Address();
+        address.setFirstName("Updated");
+        address.setLastName("Recipient");
+        address.setDepot(false);
+        address.setTime(0L);
+        address.setRouteId("OTHER-ROUTE");
+        address.setOptimizationProblemId("OTHER-OPTIMIZATION");
+        address.setRouteDestinationId(9999L);
+
+        DataObject result = manager.updateOptimizationDestination("OPT-1", 5002L, address);
+
+        http.request().assertEndpoint("PUT", API, OPTIMIZATION_EP).assertApiKeyInQuery()
+                .assertQuery("optimization_problem_id", "OPT-1")
+                .assertQuery("route_destination_id", "5002")
+                .assertNoQuery("route_id")
+                .assertContentType("application/json")
+                .assertJson("first_name", "Updated")
+                .assertJson("last_name", "Recipient")
+                .assertJson("is_depot", false)
+                .assertJson("time", 0)
+                .assertJsonLacks("addresses", "route_id", "optimization_problem_id", "route_destination_id");
+        assertEquals("OTHER-ROUTE", address.getRouteId());
+        assertEquals("OTHER-OPTIMIZATION", address.getOptimizationProblemId());
+        assertEquals(Long.valueOf(9999L), address.getRouteDestinationId());
+        assertEquals("OPT-1", result.getOptimizationProblemId());
+        assertEquals(4, result.getState().intValue());
+        assertEquals(2, result.getAddresses().size());
+        assertEquals(Long.valueOf(5001L), result.getAddresses().get(0).getRouteDestinationId());
+        assertEquals(Long.valueOf(5002L), result.getAddresses().get(1).getRouteDestinationId());
+    }
+
+    @Test
+    public void updateOptimizationDestinationRejectsMissingIdsAndBodyBeforeSending() {
+        RoutingManager manager = manager();
+        Address address = new Address();
+
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.updateOptimizationDestination(null, 5002L, address));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.updateOptimizationDestination("", 5002L, address));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.updateOptimizationDestination(" \t", 5002L, address));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.updateOptimizationDestination("OPT-1", null, address));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.updateOptimizationDestination("OPT-1", 0L, address));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.updateOptimizationDestination("OPT-1", -1L, address));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.updateOptimizationDestination("OPT-1", 5002L, null));
+        http.assertNoRequests();
+    }
+
+    @Test
+    public void updateOptimizationDestinationReturnsNullForNoContent() throws Exception {
+        RoutingManager manager = manager();
+        http.respondWithoutBody(204);
+
+        assertNull(manager.updateOptimizationDestination("OPT-1", 5002L, new Address()));
+    }
+
+    @Test
+    public void updateOptimizationDestinationPreservesApiErrors() {
+        RoutingManager manager = manager();
+        http.respond(400, json("{'errors':['Destination does not belong to this optimization']}"));
+
+        APIException error = http.expectApiException(
+                () -> manager.updateOptimizationDestination("OPT-1", 5002L, new Address()));
+
+        assertEquals(400, error.getStatusCode());
+        assertEquals("PUT", error.getMethod());
+        assertEquals(Collections.singletonList("Destination does not belong to this optimization"), error.getErrors());
+    }
+
+    @Test
+    public void updateOptimizationDestinationRejectsMalformedResponse() {
+        RoutingManager manager = manager();
+        http.respond(200, "{\"addresses\":");
+
+        http.expectApiException(() -> manager.updateOptimizationDestination("OPT-1", 5002L, new Address()));
     }
 
     @Test
