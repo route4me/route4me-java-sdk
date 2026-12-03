@@ -361,7 +361,7 @@ public abstract class Manager implements Closeable {
      * @param method  the HTTP method
      * @param builder the request URL; it is not changed
      * @param body    the JSON text, sent as {@code application/json; charset=UTF-8}; an
-     *                empty string sends no body
+     *                empty string or {@code null} sends no body
      * @param clazz   the response type; {@code String.class} returns the body as text and
      *                {@code byte[].class} returns its bytes unchanged, such as a file download
      * @param <T>     the response type
@@ -372,7 +372,8 @@ public abstract class Manager implements Closeable {
      */
     protected <T> T makeRequest(RequestMethod method, URIBuilder builder, String body, Class<T> clazz)
             throws APIException {
-        return this.makeRequest(method, builder, !body.isEmpty() ? jsonEntity(body) : (HttpEntity) null, clazz, null);
+        HttpEntity entity = body != null && !body.isEmpty() ? jsonEntity(body) : null;
+        return this.makeRequest(method, builder, entity, clazz, null);
     }
 
     /**
@@ -381,7 +382,7 @@ public abstract class Manager implements Closeable {
      * @param method  the HTTP method
      * @param builder the request URL; it is not changed
      * @param body    the JSON text, sent as {@code application/json; charset=UTF-8}; an
-     *                empty string sends no body
+     *                empty string or {@code null} sends no body
      * @param type    the response type, such as a {@code TypeToken} type
      * @param <T>     the response type
      * @return the parsed response, or {@code null} when the response has no content
@@ -389,7 +390,8 @@ public abstract class Manager implements Closeable {
      *                      the response cannot be parsed
      */
     protected <T> T makeRequest(RequestMethod method, URIBuilder builder, String body, Type type) throws APIException {
-        return this.makeRequest(method, builder, !body.isEmpty() ? jsonEntity(body) : (HttpEntity) null, type);
+        HttpEntity entity = body != null && !body.isEmpty() ? jsonEntity(body) : null;
+        return this.makeRequest(method, builder, entity, type);
     }
 
     /**
