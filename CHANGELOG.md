@@ -4,7 +4,7 @@ This is the history of changes of the Route4Me Java SDK (`io.github.route4me:rou
 
 > Please follow this [guide](https://keepachangelog.com/en/1.0.0/).
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-03
 
 This is a major release: it removes and changes public API (see **Breaking changes**). The SDK still targets **Java 8**: the jar is built with `--release 8` and runs unchanged on Java 11, 17, 21 and later. CI tests it on JDK 8, 11, 17 and 21.
 
