@@ -1,6 +1,7 @@
 package com.route4me.sdk.services.routing;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
 import com.google.gson.reflect.TypeToken;
 import com.route4me.sdk.Manager;
@@ -156,6 +157,7 @@ public class RoutingManager extends Manager {
      * optimization ID ({@code optimization_problem_id}) and the {@code reoptimize} and
      * {@code show_directions} flags go in the query; the parameters and addresses go in the
      * JSON body.
+     * To link an existing order, include an {@link Address} with its {@code order_id} set in the addresses.
      *
      * @param parameters the optimization, with its problem ID set
      * @return the updated optimization
@@ -164,6 +166,43 @@ public class RoutingManager extends Manager {
     public DataObject updateOptimization(OptimizationParameters parameters) throws APIException {
         URIBuilder builder = Manager.defaultBuilder(OPTIMIZATION_EP);
         return this.makeJSONRequest(RequestMethod.PUT, builder, parameters, parameters, DataObject.class);
+    }
+
+    /**
+     * Updates one destination of an optimization: {@code PUT /api.v4/optimization_problem.php}, with
+     * {@code optimization_problem_id} and {@code route_destination_id} in the query and the address fields directly
+     * in the JSON body, without an {@code addresses} wrapper. The explicit IDs select the destination; any
+     * {@code route_id}, {@code optimization_problem_id} and {@code route_destination_id} fields of {@code address}
+     * are omitted from the body. The supplied address is not changed.
+     *
+     * <p>Like {@link #updateOptimization}, this returns the optimization response, including all returned addresses,
+     * so callers can inspect the optimization state as well as the updated destination.
+     *
+     * @param optimizationProblemId the nonblank optimization ID
+     * @param routeDestinationId the positive ID of the destination in that optimization
+     * @param address the address fields to update
+     * @return the optimization response, or {@code null} if the server returns no content
+     * @throws IllegalArgumentException if an ID is missing or invalid, or {@code address} is {@code null}; nothing
+     *     is sent
+     * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
+     */
+    public DataObject updateOptimizationDestination(String optimizationProblemId, Long routeDestinationId,
+            Address address) throws APIException {
+        if (optimizationProblemId == null || optimizationProblemId.trim().isEmpty()) {
+            throw new IllegalArgumentException("The optimization problem ID is required");
+        }
+        if (routeDestinationId == null || routeDestinationId <= 0) {
+            throw new IllegalArgumentException("The route destination ID must be positive");
+        }
+        requireRequest(address);
+        URIBuilder builder = Manager.defaultBuilder(OPTIMIZATION_EP);
+        builder.setParameter("optimization_problem_id", optimizationProblemId);
+        builder.setParameter("route_destination_id", routeDestinationId.toString());
+        JsonObject body = this.gson.toJsonTree(address).getAsJsonObject();
+        body.remove("route_id");
+        body.remove("optimization_problem_id");
+        body.remove("route_destination_id");
+        return this.makeJSONRequest(RequestMethod.PUT, builder, body, DataObject.class);
     }
 
     /**
