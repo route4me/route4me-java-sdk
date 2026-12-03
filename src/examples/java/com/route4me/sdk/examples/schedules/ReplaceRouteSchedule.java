@@ -14,7 +14,8 @@ import java.util.Map;
 
 /**
  * Replaces a route's recurrence with weekdays in UTC through {@link SchedulesManager#replaceRouteSchedule}. Set
- * {@code ROUTE_ID}, {@code SCHEDULE_UID}, {@code START_DATE}, {@code END_DATE} and {@code R4M_API_KEY} for a test account.
+ * {@code ROUTE_ID}, {@code SCHEDULE_UID}, {@code START_DATE}, {@code END_DATE} and {@code R4M_API_KEY}
+ * for a test account.
  * Dates use {@code YYYY-MM-DD}. This changes the recurrence of that route; it does not request immediate creation.
  */
 public class ReplaceRouteSchedule {
