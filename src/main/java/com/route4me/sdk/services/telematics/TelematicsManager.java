@@ -46,10 +46,12 @@ public class TelematicsManager extends Manager {
     public static final String TELEMATICS_CONNECTIONS_V4 = "/api.v4/telematics/connections.php";
     /** The path of the telematics vendors of a member, on {@code api.route4me.com}. */
     public static final String TELEMATICS_VENDORS_INFO_V4 = "/api.v4/telematics/vendors.php";
-    /** One vendor on the V5 API: {@code GET ...?vendor_id=...}. */
+    /** V5 vendor lookup ({@code vendor_id}) and published directory comparison ({@code vendors}). */
     public static final String TELEMATICS_VENDORS_V5 = "/modules/api/v5.0/telematics/vendors";
     /** The vendor catalog on the V5 API. */
     public static final String TELEMATICS_VENDORS_ALL_V5 = "/modules/api/v5.0/telematics/vendors/all";
+    /** The published V5 vendor directory, whose response contains {@code vendors}. */
+    public static final String TELEMATICS_DIRECTORY_V5 = "/modules/api/v5.0/telematics";
     /** The telematics connections on the V5 API: {@code POST}, and {@code PUT ...?connection_token=...}. */
     public static final String TELEMATICS_CONNECTIONS_V5 = "/modules/api/v5.0/telematics/connections";
 
@@ -128,7 +130,7 @@ public class TelematicsManager extends Manager {
      * @deprecated {@code telematics.route4me.com} is retired and redirects to the Route4Me
      *             website, so this method throws without sending a request (it would have sent
      *             the API key to that host). Use
-     *             {@link #getTelematicsVendorsV5(TelematicsVendorsV5Request)}.
+     *             {@link #compareTelematicsVendorsV5(String)} for the published V5 directory comparison.
      */
     @Deprecated
     public TelematicsVendorsInfo getTelematicsVendorsInfo() throws APIException {
@@ -595,6 +597,57 @@ public class TelematicsManager extends Manager {
         URIBuilder builder = v5Builder(TELEMATICS_VENDORS_V5);
         builder.setParameter("vendor_id", Long.toString(vendorId));
         return makeRequest(RequestMethod.GET, builder, "", TelematicsVendorV5.class);
+    }
+
+    /**
+     * Lists the published V5 telematics vendor directory: {@code GET /modules/api/v5.0/telematics}.
+     * This contract returns {@code vendors}, separately from the {@code data} catalog returned by
+     * {@link #getTelematicsVendorsV5()}.
+     *
+     * @return the directory vendors; features and countries are not included by this operation
+     * @throws APIException if the request fails or the response cannot be parsed
+     */
+    public TelematicsDirectoryV5Response getTelematicsDirectoryV5() throws APIException {
+        return makeRequest(RequestMethod.GET, v5Builder(TELEMATICS_DIRECTORY_V5), "",
+                TelematicsDirectoryV5Response.class);
+    }
+
+    /**
+     * Searches the published V5 vendor directory: {@code GET /modules/api/v5.0/telematics/search}.
+     *
+     * @param filters optional search and pagination fields; null fields are omitted and booleans use
+     *                {@code 1}/{@code 0}, as in the other V5 query methods
+     * @return the matching vendors under {@code vendors}; features and countries are not included
+     * @throws APIException if the request fails or the response cannot be parsed
+     */
+    public TelematicsDirectoryV5Response searchTelematicsDirectoryV5(TelematicsDirectoryQueryV5 filters)
+            throws APIException {
+        URIBuilder builder = v5Builder(TELEMATICS_DIRECTORY_V5 + "/search");
+        if (filters != null) {
+            setIfPresent(builder, "size", filters.getSize());
+            setIfPresent(builder, "is_integrated", flag(filters.getIsIntegrated()));
+            setIfPresent(builder, "feature", filters.getFeature());
+            setIfPresent(builder, "country", filters.getCountry());
+            setIfPresent(builder, "search", filters.getSearch());
+            setIfPresent(builder, "page", filters.getPage());
+            setIfPresent(builder, "per_page", filters.getPerPage());
+        }
+        return makeRequest(RequestMethod.GET, builder, "", TelematicsDirectoryV5Response.class);
+    }
+
+    /**
+     * Retrieves vendor details for comparison from the published V5 directory:
+     * {@code GET /modules/api/v5.0/telematics/vendors?vendors=...}.
+     *
+     * @param vendors the optional vendor selection string, such as comma-separated IDs; sent unchanged,
+     *                or omitted when null
+     * @return the selected vendors under {@code vendors}, including their features and countries
+     * @throws APIException if the request fails or the response cannot be parsed
+     */
+    public TelematicsDirectoryV5Response compareTelematicsVendorsV5(String vendors) throws APIException {
+        URIBuilder builder = v5Builder(TELEMATICS_VENDORS_V5);
+        setIfPresent(builder, "vendors", vendors);
+        return makeRequest(RequestMethod.GET, builder, "", TelematicsDirectoryV5Response.class);
     }
 
     /** Sets a query parameter unless its value is {@code null}. */
