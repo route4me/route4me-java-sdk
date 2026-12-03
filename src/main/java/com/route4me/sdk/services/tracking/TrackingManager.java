@@ -154,6 +154,38 @@ public class TrackingManager extends Manager {
     }
 
     /**
+     * Gets a route's location history in a selected text format: {@code GET
+     * https://api.route4me.com/api/track/get_device_location.php?format=...&route_id=...}. The public
+     * {@code TrackingHistory_request.json} contract requires a route ID and lists {@code json}, {@code xml},
+     * {@code csv} and {@code txt} as formats. The request supplies the same period and last-position options as
+     * {@link #getDeviceLocationHistory(DeviceLocationHistoryRequest)}; it is not changed.
+     *
+     * <p>The body is returned without parsing or reformatting, including its line breaks. The response's declared
+     * HTTP charset is used, with UTF-8 as the fallback when it is missing or unknown. For parsed JSON positions,
+     * use {@link #getDeviceLocationHistory(DeviceLocationHistoryRequest)} instead.
+     *
+     * @param request the route and optional history filters; the route ID is required
+     * @param format one of {@code json}, {@code xml}, {@code csv} or {@code txt}, in lowercase
+     * @return the response as text, or an empty string when the response has no content
+     * @throws APIException if the request fails or the server answers with an error status
+     * @throws IllegalArgumentException if the request is {@code null}, its route ID is blank, or the format is
+     *                                  not one of the listed values; nothing is sent
+     */
+    public String getDeviceLocationHistoryText(DeviceLocationHistoryRequest request, String format)
+            throws APIException {
+        requireRequest(request);
+        if (request.getRouteId() == null || request.getRouteId().trim().isEmpty()) {
+            throw new IllegalArgumentException("The route ID is required");
+        }
+        if (!"json".equals(format) && !"xml".equals(format) && !"csv".equals(format) && !"txt".equals(format)) {
+            throw new IllegalArgumentException("The history format must be json, xml, csv or txt");
+        }
+        URIBuilder builder = Manager.defaultBuilder(DEVICE_LOCATION_EP);
+        builder.setParameter("format", format);
+        return this.makeJSONRequest(RequestMethod.GET, builder, request, String.class);
+    }
+
+    /**
      * Gets the last known position of each user of the account: {@code GET
      * https://api.route4me.com/api/track/view_user_locations.php}, with {@code query} when it is given.
      *
