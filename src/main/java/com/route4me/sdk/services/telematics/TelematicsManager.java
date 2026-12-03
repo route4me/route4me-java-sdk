@@ -130,7 +130,7 @@ public class TelematicsManager extends Manager {
      * @deprecated {@code telematics.route4me.com} is retired and redirects to the Route4Me
      *             website, so this method throws without sending a request (it would have sent
      *             the API key to that host). Use
-     *             {@link #compareTelematicsVendorsV5(String)} for the published V5 directory comparison.
+     *             {@link #getTelematicsDirectoryV5()} for the published V5 vendor directory.
      */
     @Deprecated
     public TelematicsVendorsInfo getTelematicsVendorsInfo() throws APIException {
@@ -671,7 +671,7 @@ public class TelematicsManager extends Manager {
      * @deprecated {@code telematics.route4me.com} is retired and redirects to the Route4Me
      *             website, so this method throws without sending a request (it would have sent
      *             the API key to that host). Use
-     *             {@link #getTelematicsVendorsV5(TelematicsVendorsV5Request)}.
+     *             {@link #compareTelematicsVendorsV5(String)} for the published V5 directory comparison.
      */
     @Deprecated
     public List<TelematicsVendorComparison> compareTelematicsVendors(String vendorIDs) throws APIException {
