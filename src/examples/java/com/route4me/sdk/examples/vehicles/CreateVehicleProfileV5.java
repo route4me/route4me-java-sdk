@@ -24,7 +24,8 @@ public class CreateVehicleProfileV5 {
                 System.out.println("Create request completed without profile details.");
                 return;
             }
-            System.out.println("Created profile: " + created.getName() + " (ID: " + created.getVehicleProfileId() + ")");
+            System.out.println("Created profile: " + created.getName()
+                    + " (ID: " + created.getVehicleProfileId() + ")");
         } catch (APIException | IOException e) {
             e.printStackTrace();
         }
