@@ -26,7 +26,8 @@ public class ActivityManagerV5Test {
     public void getActivitiesSendsSearchAndFiltersToTheV5Feed() throws Exception {
         ActivityManagerV5 manager = manager();
         http.respond(200, json("{'results':[{'activity_id':'ACT-1','member_id':1001,"
-                + "'activity_timestamp':1761040200.5,'activity_type':'custom-event','activity_message':'Late & arrived',"
+                + "'activity_timestamp':1761040200.5,'activity_type':'custom-event',"
+                + "'activity_message':'Late & arrived',"
                 + "'route_id':'ROUTE-1','route_destination_id':5001,'note_id':'NOTE-1',"
                 + "'member':{'member_id':1001,'member_first_name':'Sam','member_last_name':'Driver',"
                 + "'member_email':'sam@example.com'}}],'total':1}"));
