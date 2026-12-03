@@ -1,5 +1,6 @@
 package com.route4me.sdk.services.routedestinations;
 
+import com.google.gson.JsonObject;
 import com.route4me.sdk.Manager;
 import com.route4me.sdk.RequestMethod;
 import com.route4me.sdk.exception.APIException;
@@ -51,6 +52,22 @@ public class RouteDestinationsManager extends Manager {
     public RouteDestinationResource getDestination(String id) throws APIException {
         URIBuilder builder = v5Builder(ROUTE_DESTINATIONS_EP, id);
         return this.makeRequest(RequestMethod.GET, builder, (HttpEntity) null, RouteDestinationResource.class);
+    }
+
+    /**
+     * Deletes a single route destination through {@code DELETE /modules/api/v5.0/route-destinations/{id}}.
+     *
+     * @param id the positive route destination ID
+     * @return the deleted address as a JSON object, including extended fields, or null for an empty reply
+     * @throws IllegalArgumentException if the ID is zero or negative
+     * @throws APIException if the request fails or the reply cannot be parsed
+     */
+    public JsonObject deleteDestination(long id) throws APIException {
+        if (id <= 0) {
+            throw new IllegalArgumentException("The route destination ID must be positive");
+        }
+        return this.makeRequest(RequestMethod.DELETE, v5Builder(ROUTE_DESTINATIONS_EP, Long.toString(id)),
+                (HttpEntity) null, JsonObject.class);
     }
 
     /**
