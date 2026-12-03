@@ -3184,6 +3184,16 @@
   {
    "method": "GET",
    "host": "wh.route4me.com",
+   "path": "/modules/api/v5.0/telematics"
+  },
+  {
+   "method": "GET",
+   "host": "wh.route4me.com",
+   "path": "/modules/api/v5.0/telematics/search"
+  },
+  {
+   "method": "GET",
+   "host": "wh.route4me.com",
    "path": "/modules/api/v5.0/telematics/connected-vehicles"
   },
   {
