@@ -1,6 +1,7 @@
 package com.route4me.sdk.services.routing;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.route4me.sdk.Manager;
 import com.route4me.sdk.RequestMethod;
 import com.route4me.sdk.exception.APIException;
@@ -10,12 +11,14 @@ import org.apache.http.client.utils.URIBuilder;
 
 /**
  * Lists, searches and exports routes through the V5 API ({@code https://wh.route4me.com/modules/api/v5.0/routes}
- * and {@code https://wh.route4me.com/modules/api/v5.0/route-export}), as the C# {@code RouteManagerV5} does. The API
- * key is sent as a bearer token. {@link RoutingManager} has the V4 route methods.
+ * and {@code https://wh.route4me.com/modules/api/v5.0/route-export}), as the C# {@code RouteManagerV5} does. General
+ * filtering uses {@code https://wh.route4me.com/modules/api/v5.1/routes}. The API key is sent as a bearer token.
+ * {@link RoutingManager} has the V4 route methods.
  */
 public class RoutingManagerV5 extends Manager {
 
     private static final String ROUTES_EP = V5_BASE + "/routes";
+    private static final String ROUTES_FILTER_EP = "/modules/api/v5.1/routes";
     private static final String ROUTES_LIST_EP = ROUTES_EP + "/list";
     private static final String ROUTES_DATATABLE_EP = ROUTES_EP + "/datatable";
     private static final String ROUTES_DATATABLE_CONFIG_EP = ROUTES_DATATABLE_EP + "/config";
@@ -50,6 +53,27 @@ public class RoutingManagerV5 extends Manager {
      */
     public RouteSearchResult getRoutes(RouteListRequest request) throws APIException {
         return this.postList(ROUTES_EP, request);
+    }
+
+    /**
+     * Searches routes with general filters: {@code POST https://wh.route4me.com/modules/api/v5.1/routes}, with the
+     * request as the JSON body. This matches the C# {@code RouteManagerV5.GetRoutesByFilter} contract, including
+     * creation-date ranges and filters other than the scheduled-date range exposed by
+     * {@link RoutingManager#getRoutesbyDateTimeZone(String, String, String)}.
+     *
+     * <p>The response is kept as JSON so that 64-bit IDs and all published fields remain available. Its
+     * {@code data} array contains the routes, {@code links} and {@code meta} describe pagination, and
+     * {@code route_ids}, when returned, contains route IDs. Numeric ID fields can be read with
+     * {@link JsonElement#getAsLong()}.
+     *
+     * @param request the filters, search text, sort order and page; {@code null} sends an empty body, {@code {}}
+     * @return the complete response object, including the route data, page links, metadata and any route IDs
+     * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
+     */
+    public JsonObject getRoutesByFilter(RouteFilterRequest request) throws APIException {
+        URIBuilder builder = v5Builder(ROUTES_FILTER_EP);
+        RouteFilterRequest body = request != null ? request : new RouteFilterRequest();
+        return this.makeRequest(RequestMethod.POST, builder, this.gson.toJson(body), JsonObject.class);
     }
 
     /**
