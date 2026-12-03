@@ -1,5 +1,6 @@
 package com.route4me.sdk.services.routedestinations;
 
+import com.google.gson.JsonObject;
 import com.route4me.sdk.testsupport.MockHttp;
 import org.junit.Rule;
 import org.junit.Test;
@@ -42,6 +43,28 @@ public class RouteDestinationsManagerTest {
         GetDestinationsRequest request = new GetDestinationsRequest();
         request.setFilters(filters);
         return request;
+    }
+
+    @Test
+    public void deleteDestinationSendsTheIdAndReadsTheDeletedAddress() throws Exception {
+        RouteDestinationsManager manager = manager();
+        http.respond(200, json("{'route_destination_id':3000000002,'dst_lat':40.2,'EXT_FIELD_customer_po':'P1'}"));
+
+        JsonObject deleted = manager.deleteDestination(LARGE_ID);
+
+        http.request().assertEndpoint("DELETE", HOST, DESTINATIONS_EP + "/" + LARGE_ID).assertApiKeyAsBearer()
+                .assertNoBody();
+        assertEquals(LARGE_ID, deleted.get("route_destination_id").getAsLong());
+        assertEquals(40.2, deleted.get("dst_lat").getAsDouble(), 0.0);
+        assertEquals("P1", deleted.get("EXT_FIELD_customer_po").getAsString());
+    }
+
+    @Test
+    public void deleteDestinationRequiresAPositiveIdBeforeSending() {
+        RouteDestinationsManager manager = manager();
+        http.expectThrows(IllegalArgumentException.class, () -> manager.deleteDestination(0));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.deleteDestination(-1));
+        http.assertNoRequests();
     }
 
     @Test
