@@ -95,7 +95,7 @@ public class TelematicsDirectoryV5Test {
         TelematicsDirectoryV5Response result = manager.compareTelematicsVendorsV5("55,77");
 
         http.request().assertEndpoint("GET", WH, DIRECTORY + "/vendors").assertApiKeyAsBearer().assertNoBody()
-                .assertQuery("vendors", "55,77").assertQuery("vendor_id", null);
+                .assertQuery("vendors", "55,77").assertNoQuery("vendor_id");
         assertEquals(1, http.request().getQueryParameters().size());
         assertEquals(2, result.getVendors().size());
         TelematicsDirectoryVendorV5 vendor = result.getVendors().get(0);
