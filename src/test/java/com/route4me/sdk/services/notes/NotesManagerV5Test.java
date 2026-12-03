@@ -1,14 +1,17 @@
 package com.route4me.sdk.services.notes;
 
+import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.testsupport.MockHttp;
 import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static com.route4me.sdk.testsupport.MockHttp.json;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -18,6 +21,7 @@ public class NotesManagerV5Test {
 
     private static final String HOST = "wh.route4me.com";
     private static final String NOTES_EP = "/modules/api/v5.0/notes";
+    private static final String CUSTOM_NOTE_TYPES_EP = "/modules/api/v5.0/custom-note-type";
     private static final String NOTE = json("{'note_id':9001,'note_uuid':'NOTE-UUID-1','route_id':'ROUTE-A1',"
             + "'route_destination_id':3000000002,'contents':'Left at the door',"
             + "'activity_type':'dropoff','lat':40.5,'lng':-74.5}");
@@ -125,6 +129,104 @@ public class NotesManagerV5Test {
                 .assertJson("note_custom_type", "Reason")
                 .assertJson("note_custom_type_values[1]", "Moved");
         assertEquals("Moved", types.getData().get(0).getNoteCustomTypeValues().get(1));
+    }
+
+    @Test
+    public void allCustomNoteTypesReadsTheUnwrappedArrayWithBearerAuthentication() throws Exception {
+        NotesManagerV5 manager = manager();
+        http.respond(200, json("[{'note_custom_type_id':3000000001,'note_custom_type':'Reason',"
+                + "'root_owner_member_id':3000000002,'note_custom_type_values':['Closed','Moved']} ]"));
+
+        List<CustomNoteType> types = manager.getAllCustomNoteTypes();
+
+        http.request().assertEndpoint("GET", HOST, CUSTOM_NOTE_TYPES_EP).assertApiKeyAsBearer()
+                .assertNoQuery("api_key").assertNoBody();
+        assertEquals(1, types.size());
+        assertEquals(Long.valueOf(3000000001L), types.get(0).getNoteCustomTypeId());
+        assertEquals(Long.valueOf(3000000002L), types.get(0).getRootOwnerMemberId());
+        assertEquals("Reason", types.get(0).getNoteCustomType());
+        assertEquals(Arrays.asList("Closed", "Moved"), types.get(0).getNoteCustomTypeValues());
+    }
+
+    @Test
+    public void allCustomNoteTypesHandlesEmptyResponsesAndRejectsTheOtherEndpointsShape() throws Exception {
+        NotesManagerV5 manager = manager();
+        http.respond(200, "[]").respondWithoutBody(204).respond(200, json("{'data':[]}"));
+
+        assertTrue(manager.getAllCustomNoteTypes().isEmpty());
+        assertTrue(manager.getAllCustomNoteTypes().isEmpty());
+        http.expectApiException(() -> manager.getAllCustomNoteTypes());
+    }
+
+    @Test
+    public void addCustomNoteTypeSendsTypeAndValuesAndReadsTheResult() throws Exception {
+        NotesManagerV5 manager = manager();
+        http.respond(200, json("{'result':'OK','affected':1}"));
+        CustomNoteTypeRequest request = new CustomNoteTypeRequest();
+        request.setNoteCustomType("Reason");
+        request.setNoteCustomTypeValues(Arrays.asList("Closed", "Moved"));
+        request.setNoteCustomFieldType(1);
+
+        CustomNoteTypeResponse result = manager.addCustomNoteType(request);
+
+        http.request().assertEndpoint("POST", HOST, CUSTOM_NOTE_TYPES_EP).assertApiKeyAsBearer()
+                .assertNoQuery("api_key").assertContentType("application/json")
+                .assertJson("type", "Reason").assertJson("values[0]", "Closed").assertJson("values[1]", "Moved")
+                .assertJsonLacks("note_custom_type", "note_custom_type_values", "note_custom_field_type");
+        assertEquals("OK", result.getResult());
+        assertEquals(Integer.valueOf(1), result.getAffected());
+        assertEquals(Integer.valueOf(1), request.getNoteCustomFieldType());
+    }
+
+    @Test
+    public void addCustomNoteTypeRejectsMissingNamesAndValuesBeforeSending() {
+        NotesManagerV5 manager = manager();
+        CustomNoteTypeRequest request = new CustomNoteTypeRequest();
+        request.setNoteCustomTypeValues(Collections.singletonList("Closed"));
+
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addCustomNoteType(null));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addCustomNoteType(request));
+        request.setNoteCustomType("");
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addCustomNoteType(request));
+        request.setNoteCustomType(" \t");
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addCustomNoteType(request));
+        request.setNoteCustomType("Reason");
+        request.setNoteCustomTypeValues(null);
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addCustomNoteType(request));
+        request.setNoteCustomTypeValues(Collections.<String>emptyList());
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addCustomNoteType(request));
+        request.setNoteCustomTypeValues(Arrays.asList("Closed", null));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addCustomNoteType(request));
+        http.assertNoRequests();
+    }
+
+    @Test
+    public void accountCustomNoteTypesPreserveHttpErrors() {
+        NotesManagerV5 manager = manager();
+        http.respond(403, json("{'error':'Not allowed'}"))
+                .respond(406, json("{'code':406,'messages':{'type':['Already exists']}}"));
+        CustomNoteTypeRequest request = new CustomNoteTypeRequest();
+        request.setNoteCustomType("Reason");
+        request.setNoteCustomTypeValues(Collections.singletonList("Closed"));
+
+        APIException listError = http.expectApiException(() -> manager.getAllCustomNoteTypes());
+        APIException createError = http.expectApiException(() -> manager.addCustomNoteType(request));
+
+        assertEquals(403, listError.getStatusCode());
+        assertEquals(406, createError.getStatusCode());
+        assertEquals(Collections.singletonList("Already exists"), createError.getMessages().get("type"));
+    }
+
+    @Test
+    public void addCustomNoteTypeHandlesNoContentAndMalformedReplies() throws Exception {
+        NotesManagerV5 manager = manager();
+        http.respondWithoutBody(204).respond(200, "{\"result\":");
+        CustomNoteTypeRequest request = new CustomNoteTypeRequest();
+        request.setNoteCustomType("Reason");
+        request.setNoteCustomTypeValues(Collections.singletonList("Closed"));
+
+        assertNull(manager.addCustomNoteType(request));
+        http.expectApiException(() -> manager.addCustomNoteType(request));
     }
 
     @Test

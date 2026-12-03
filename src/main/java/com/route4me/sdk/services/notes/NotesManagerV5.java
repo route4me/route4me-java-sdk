@@ -6,14 +6,22 @@ import com.route4me.sdk.exception.APIException;
 import org.apache.http.HttpEntity;
 import org.apache.http.client.utils.URIBuilder;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
- * Manages the notes of routes and destinations through the V5 API ({@code
- * https://wh.route4me.com/modules/api/v5.0/notes}).
+ * Manages route and destination notes, and account custom note types, through the V5 API ({@code
+ * https://wh.route4me.com/modules/api/v5.0}).
  */
 public class NotesManagerV5 extends Manager {
     private static final String NOTES_EP = V5_BASE + "/notes";
     private static final String NOTES_CUSTOM_TYPES_EP = NOTES_EP + "/custom-types";
     private static final String NOTES_BULK_CREATE_EP = NOTES_EP + "/bulk-create";
+    private static final String CUSTOM_NOTE_TYPES_EP = V5_BASE + "/custom-note-type";
 
     /**
      * Creates a manager that sends its requests with an API key.
@@ -171,6 +179,54 @@ public class NotesManagerV5 extends Manager {
         }
         return this.makeRequest(RequestMethod.POST, v5Builder(NOTES_CUSTOM_TYPES_EP), this.gson.toJson(request),
                 NoteCustomTypeCollection.class);
+    }
+
+    /**
+     * Lists account custom note types: {@code GET https://wh.route4me.com/modules/api/v5.0/custom-note-type}.
+     * This endpoint returns a plain array, while {@link #getNoteCustomTypes()} uses {@code /notes/custom-types}
+     * and returns a collection with a {@code data} field.
+     *
+     * @return the custom note types, or an empty list when the response has no types or no content
+     * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
+     */
+    public List<CustomNoteType> getAllCustomNoteTypes() throws APIException {
+        CustomNoteType[] types = this.makeRequest(RequestMethod.GET, v5Builder(CUSTOM_NOTE_TYPES_EP),
+                (HttpEntity) null, CustomNoteType[].class);
+        return types == null ? Collections.emptyList() : new ArrayList<>(Arrays.asList(types));
+    }
+
+    /**
+     * Adds an account custom note type: {@code POST https://wh.route4me.com/modules/api/v5.0/custom-note-type},
+     * with {@code {"type": ..., "values": [...]}} as the JSON body. The shared model's
+     * {@code note_custom_field_type} property is not part of this endpoint's contract and is not sent; the supplied
+     * request is not changed.
+     *
+     * <p>This endpoint returns {@code result} and {@code affected}. For the {@code /notes/custom-types} endpoint
+     * and its collection response, use {@link #createNoteCustomType(NoteCustomTypeStoreRequest)}.
+     *
+     * @param request the nonblank type name and at least one non-null value
+     * @return the result and number of added types, or {@code null} if the server returns no content
+     * @throws IllegalArgumentException if the request, type name or values are missing, or a value is {@code null};
+     *     nothing is sent
+     * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
+     */
+    public CustomNoteTypeResponse addCustomNoteType(CustomNoteTypeRequest request) throws APIException {
+        if (request == null || request.getNoteCustomType() == null || request.getNoteCustomType().trim().isEmpty()) {
+            throw new IllegalArgumentException("A custom note type needs a name (type)");
+        }
+        if (request.getNoteCustomTypeValues() == null || request.getNoteCustomTypeValues().isEmpty()) {
+            throw new IllegalArgumentException("A custom note type needs at least one non-null value (values)");
+        }
+        for (String value : request.getNoteCustomTypeValues()) {
+            if (value == null) {
+                throw new IllegalArgumentException("A custom note type value must not be null");
+            }
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("type", request.getNoteCustomType());
+        body.put("values", request.getNoteCustomTypeValues());
+        return this.makeJSONRequest(RequestMethod.POST, v5Builder(CUSTOM_NOTE_TYPES_EP), body,
+                CustomNoteTypeResponse.class);
     }
 
     /**

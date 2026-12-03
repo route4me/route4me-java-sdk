@@ -4,7 +4,8 @@ import com.google.gson.annotations.SerializedName;
 import lombok.Data;
 
 /**
- * The answer of {@link NotesManager#addCustomNoteType(CustomNoteTypeRequest)} and
+ * The answer of {@link NotesManager#addCustomNoteType(CustomNoteTypeRequest)},
+ * {@link NotesManagerV5#addCustomNoteType(CustomNoteTypeRequest)} and
  * {@link NotesManager#removeCustomNoteType(long)}.
  */
 @Data
