@@ -1629,6 +1629,11 @@
   {
    "method": "GET",
    "host": "wh.route4me.com",
+   "path": "/modules/api/v5.0/custom-note-type"
+  },
+  {
+   "method": "GET",
+   "host": "wh.route4me.com",
    "path": "/modules/api/v5.0/customer-cloud-data-import/callback/{}"
   },
   {
@@ -4640,6 +4645,11 @@
    "method": "POST",
    "host": "wh.route4me.com",
    "path": "/modules/api/v5.0/consumption/report"
+  },
+  {
+   "method": "POST",
+   "host": "wh.route4me.com",
+   "path": "/modules/api/v5.0/custom-note-type"
   },
   {
    "method": "POST",

@@ -5,7 +5,10 @@ import lombok.Data;
 
 import java.util.List;
 
-/** A custom note type of the V4 API, as {@link NotesManager#getAllCustomNoteTypes()} returns it. */
+/**
+ * An account custom note type, as {@link NotesManager#getAllCustomNoteTypes()} and
+ * {@link NotesManagerV5#getAllCustomNoteTypes()} return it.
+ */
 @Data
 public class CustomNoteType {
     /** The custom note type ID ({@code note_custom_type_id}). */
