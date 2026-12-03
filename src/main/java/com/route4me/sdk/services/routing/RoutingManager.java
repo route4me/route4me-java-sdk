@@ -157,6 +157,7 @@ public class RoutingManager extends Manager {
      * optimization ID ({@code optimization_problem_id}) and the {@code reoptimize} and
      * {@code show_directions} flags go in the query; the parameters and addresses go in the
      * JSON body.
+     * To link an existing order, include an {@link Address} with its {@code order_id} set in the addresses.
      *
      * @param parameters the optimization, with its problem ID set
      * @return the updated optimization

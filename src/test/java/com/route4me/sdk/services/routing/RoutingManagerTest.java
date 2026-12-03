@@ -213,6 +213,30 @@ public class RoutingManagerTest {
     }
 
     @Test
+    public void updateOptimizationLinksAnExistingOrderInTheAddresses() throws Exception {
+        RoutingManager manager = manager();
+        http.respond(200, json("{'optimization_problem_id':'OPT-1','addresses':"
+                + "[{'route_destination_id':5002,'order_id':9001}]}"));
+        Address order = new Address();
+        order.setOrderId(9001);
+        OptimizationParameters request = new OptimizationParameters();
+        request.setProblemId("OPT-1");
+        request.setAddresses(Collections.singletonList(order));
+
+        DataObject result = manager.updateOptimization(request);
+
+        http.request().assertEndpoint("PUT", API, OPTIMIZATION_EP).assertApiKeyInQuery()
+                .assertQuery("optimization_problem_id", "OPT-1")
+                .assertNoQuery("route_id").assertNoQuery("route_destination_id")
+                .assertContentType("application/json")
+                .assertJson("addresses[0].order_id", 9001)
+                .assertJsonLacks("parameters", "order_id");
+        assertEquals("OPT-1", result.getOptimizationProblemId());
+        assertEquals(Integer.valueOf(9001), result.getAddresses().get(0).getOrderId());
+        assertEquals(Long.valueOf(5002), result.getAddresses().get(0).getRouteDestinationId());
+    }
+
+    @Test
     public void updateOptimizationDestinationSendsExplicitIdsAndAFlatAddressBody() throws Exception {
         RoutingManager manager = manager();
         http.respondWithFixture(200, "optimization.json");
