@@ -2,12 +2,15 @@ name: AI Code Risk & Compatibility Analysis (Gemini)
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     branches:
       - master
       - main
 
 jobs:
   gemini-analysis:
+    # External review uses a provider credential; ordinary PR validation stays offline.
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'run-external-review') }}
     runs-on: ubuntu-latest
 
     steps:
