@@ -2,10 +2,12 @@ package com.route4me.sdk.services.teamfiles;
 
 import com.route4me.sdk.testsupport.CapturedRequest;
 import com.route4me.sdk.testsupport.MockHttp;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import org.junit.Rule;
 import org.junit.Test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -15,7 +17,7 @@ import static org.junit.Assert.assertTrue;
 public class TeamFilesManagerTest {
     private static final String HOST = "wh.route4me.com";
     private static final String FILES_EP = "/modules/api/v5.0/team/files";
-    private static final byte[] CONTENT = new byte[] {0, 1, 13, 10, 65, 127};
+    private static final byte[] CONTENT = new byte[] {0, 1, 13, 10, 65, 127, (byte) 0x80, (byte) 0xff};
 
     @Rule
     public final MockHttp http = new MockHttp();
@@ -38,21 +40,24 @@ public class TeamFilesManagerTest {
         http.respond(200, "\"team-file-17\\nready\"");
         String tags = "north, fragile \"handle\"\r\ncaf\u00e9";
 
-        String result = manager.uploadTeamFile("delivery.bin", CONTENT, tags);
+        String result = manager.uploadTeamFile("delivery.bin", CONTENT.clone(), tags);
 
         CapturedRequest request = http.request();
         request.assertEndpoint("POST", HOST, FILES_EP).assertApiKeyAsBearer()
                 .assertNoQuery("tags").assertNoQuery("upload_file");
         String boundary = boundary(request);
-        String expected = "--" + boundary + "\r\n"
+        String header = "--" + boundary + "\r\n"
                 + "Content-Disposition: form-data; name=\"upload_file\"; filename=\"delivery.bin\"\r\n"
-                + "Content-Type: application/octet-stream\r\n\r\n"
-                + new String(CONTENT, StandardCharsets.UTF_8) + "\r\n"
-                + "--" + boundary + "\r\n"
+                + "Content-Type: application/octet-stream\r\n\r\n";
+        String trailer = "\r\n--" + boundary + "\r\n"
                 + "Content-Disposition: form-data; name=\"tags\"\r\n"
                 + "Content-Type: text/plain; charset=UTF-8\r\n\r\n"
                 + tags + "\r\n--" + boundary + "--\r\n";
-        assertEquals(expected, request.getBody());
+        ByteArrayOutputStream expected = new ByteArrayOutputStream();
+        expected.write(header.getBytes(StandardCharsets.UTF_8));
+        expected.write(CONTENT);
+        expected.write(trailer.getBytes(StandardCharsets.UTF_8));
+        assertArrayEquals(expected.toByteArray(), request.getBodyBytes());
         assertEquals("team-file-17\nready", result);
     }
 
