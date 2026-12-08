@@ -1,6 +1,7 @@
 package com.route4me.sdk.services.routing;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.route4me.sdk.services.routing.search.RouteSearchResult;
 import com.route4me.sdk.testsupport.CapturedRequest;
 import com.route4me.sdk.testsupport.MockHttp;
@@ -102,6 +103,35 @@ public class RoutingManagerV5Test {
         assertListBody(http.request(0).assertEndpoint("POST", HOST, ROUTES_EP + "/list"));
         assertTrue(http.request(1).assertEndpoint("POST", HOST, ROUTES_EP + "/list").jsonKeys().isEmpty());
         assertEquals("Morning run", page.getData().get(0).getRouteName());
+    }
+
+    @Test
+    public void getAddOnRoutesUsesQueryPaginationAndPreservesRouteDetails() throws Exception {
+        RoutingManagerV5 manager = manager();
+        http.respond(200, json("{'data':[{'route_id':'R1','parameters':{'route_name':'Morning'},"
+                + "'addresses':[{'route_destination_id':4294967297}]}],"
+                + "'links':{'next':'next-page'},'meta':{'total':31}}"));
+
+        JsonObject page = manager.getAddOnRoutes(10, 20);
+
+        http.request().assertEndpoint("GET", HOST, "/modules/webapi/v5.0/routes").assertApiKeyInQuery()
+                .assertQuery("limit", "10").assertQuery("offset", "20").assertNoBody();
+        JsonObject route = page.getAsJsonArray("data").get(0).getAsJsonObject();
+        assertEquals("R1", route.get("route_id").getAsString());
+        assertEquals("Morning", route.getAsJsonObject("parameters").get("route_name").getAsString());
+        assertEquals(4294967297L, route.getAsJsonArray("addresses").get(0).getAsJsonObject()
+                .get("route_destination_id").getAsLong());
+        assertEquals("next-page", page.getAsJsonObject("links").get("next").getAsString());
+        assertEquals(31, page.getAsJsonObject("meta").get("total").getAsInt());
+    }
+
+    @Test
+    public void getAddOnRoutesPropagatesAnHttpError() {
+        RoutingManagerV5 manager = manager();
+        http.respondWithFixture(400, "error_400.json");
+
+        assertEquals(400, http.expectApiException(() -> manager.getAddOnRoutes(10, 0)).getStatusCode());
+        http.request().assertQuery("offset", "0");
     }
 
     @Test
