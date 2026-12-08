@@ -1,11 +1,13 @@
 package com.route4me.sdk.services.users;
 
+import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.testsupport.MockHttp;
 import org.junit.Rule;
 import org.junit.Test;
 
 import com.route4me.sdk.responses.StatusResponse;
 
+import java.util.Collections;
 import java.util.List;
 
 import static com.route4me.sdk.testsupport.MockHttp.json;
@@ -217,6 +219,21 @@ public class UsersManagerTest {
 
         http.expectThrows(IllegalArgumentException.class, () -> manager.validateSession("", 1001L));
         http.assertNoRequests();
+    }
+
+    @Test
+    public void validateSessionPropagatesAnHttpError() {
+        UsersManager manager = manager();
+        String sessionGuid = "EXPIRED-SESSION-1";
+        http.respond(401, json("{'errors':['Session expired']}"));
+
+        APIException error = http.expectApiException(() -> manager.validateSession(sessionGuid, 1001L));
+
+        http.request().assertEndpoint("GET", HOST, "/datafeed/session/validate_session.php")
+                .assertQuery("session_guid", sessionGuid);
+        assertEquals(401, error.getStatusCode());
+        assertEquals(Collections.singletonList("Session expired"), error.getErrors());
+        assertFalse(error.getMessage().contains(sessionGuid));
     }
 
     @Test
