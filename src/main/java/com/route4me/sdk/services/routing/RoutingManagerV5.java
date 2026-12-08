@@ -1,6 +1,7 @@
 package com.route4me.sdk.services.routing;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.route4me.sdk.Manager;
 import com.route4me.sdk.RequestMethod;
 import com.route4me.sdk.exception.APIException;
@@ -10,8 +11,9 @@ import org.apache.http.client.utils.URIBuilder;
 
 /**
  * Lists, searches and exports routes through the V5 API ({@code https://wh.route4me.com/modules/api/v5.0/routes}
- * and {@code https://wh.route4me.com/modules/api/v5.0/route-export}), as the C# {@code RouteManagerV5} does. The API
- * key is sent as a bearer token. {@link RoutingManager} has the V4 route methods.
+ * and {@code https://wh.route4me.com/modules/api/v5.0/route-export}), as the C# {@code RouteManagerV5} does.
+ * These endpoints use a bearer token. The add-on route list uses an API key in the query.
+ * {@link RoutingManager} has the V4 route methods.
  */
 public class RoutingManagerV5 extends Manager {
 
@@ -20,11 +22,12 @@ public class RoutingManagerV5 extends Manager {
     private static final String ROUTES_DATATABLE_EP = ROUTES_EP + "/datatable";
     private static final String ROUTES_DATATABLE_CONFIG_EP = ROUTES_DATATABLE_EP + "/config";
     private static final String ROUTE_EXPORT_EP = V5_BASE + "/route-export";
+    private static final String ADD_ON_ROUTES_EP = "/modules/webapi/v5.0/routes";
 
     /**
      * Creates a manager that sends its requests with an API key.
      *
-     * @param apiKey the Route4Me API key, sent as a bearer token
+     * @param apiKey the Route4Me API key
      */
     public RoutingManagerV5(String apiKey) {
         super(apiKey);
@@ -33,7 +36,7 @@ public class RoutingManagerV5 extends Manager {
     /**
      * Creates a manager that sends its requests with an API key, and may refuse redirects.
      *
-     * @param apiKey the Route4Me API key, sent as a bearer token
+     * @param apiKey the Route4Me API key
      * @param disableRedirects {@code true} to add {@code redirect=0} to every request and not follow redirects
      */
     public RoutingManagerV5(String apiKey, boolean disableRedirects) {
@@ -63,6 +66,21 @@ public class RoutingManagerV5 extends Manager {
      */
     public RouteSearchResult getRoutesList(RouteListRequest request) throws APIException {
         return this.postList(ROUTES_LIST_EP, request);
+    }
+
+    /**
+     * Fetches a page from the add-on route list with {@code GET /modules/webapi/v5.0/routes}.
+     *
+     * @param limit the number of routes to request
+     * @param offset the number of routes to skip
+     * @return the JSON page with its route data, links and pagination metadata, or {@code null} for no content
+     * @throws APIException if the request fails, the server returns an error or the response cannot be parsed
+     */
+    public JsonObject getAddOnRoutes(int limit, int offset) throws APIException {
+        URIBuilder builder = v5Builder(ADD_ON_ROUTES_EP);
+        builder.setParameter("limit", Integer.toString(limit));
+        builder.setParameter("offset", Integer.toString(offset));
+        return this.makeRequest(RequestMethod.GET, builder, (HttpEntity) null, JsonObject.class);
     }
 
     /**
