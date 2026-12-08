@@ -14,6 +14,7 @@ import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.HttpRequestBase;
 import org.apache.http.client.methods.HttpUriRequest;
 import org.apache.http.client.utils.URLEncodedUtils;
+import org.apache.http.entity.ByteArrayEntity;
 import org.apache.http.util.EntityUtils;
 
 import java.io.IOException;
@@ -61,25 +62,33 @@ public final class CapturedRequest {
     private final Map<String, List<String>> headers;
     private final List<NameValuePair> query;
     private final String body;
+    private final byte[] bodyBytes;
     private final String entityContentType;
     private final String proxy;
     private final RequestConfig config;
 
     private CapturedRequest(String method, URI uri, Map<String, List<String>> headers,
-                            String body, String entityContentType, RequestConfig config) {
+                            HttpEntity entity, RequestConfig config) throws IOException {
         this.method = method;
         this.uri = uri;
         this.headers = headers;
         this.query = Collections.unmodifiableList(URLEncodedUtils.parse(uri, StandardCharsets.UTF_8));
-        this.body = body;
-        this.entityContentType = entityContentType;
+        this.entityContentType = entity == null || entity.getContentType() == null
+                ? null : entity.getContentType().getValue();
+        this.bodyBytes = entity == null ? null : EntityUtils.toByteArray(entity);
+        if (bodyBytes == null) {
+            this.body = null;
+        } else {
+            ByteArrayEntity copy = new ByteArrayEntity(bodyBytes);
+            copy.setContentType(entityContentType);
+            this.body = EntityUtils.toString(copy, StandardCharsets.UTF_8);
+        }
         this.config = config;
         this.proxy = config != null && config.getProxy() != null ? config.getProxy().toURI() : null;
     }
 
     /**
-     * Copies an outgoing request. The entity, if any, is read as text; the SDK only sends
-     * repeatable string and form entities, so reading does not affect the request.
+     * Copies an outgoing request, reading the entity once for binary and text assertions.
      *
      * @param request the request passed to {@code HttpClient.execute}
      * @return the captured copy
@@ -95,17 +104,10 @@ public final class CapturedRequest {
             }
             values.add(header.getValue());
         }
-        String body = null;
-        String contentType = null;
-        if (request instanceof HttpEntityEnclosingRequest) {
-            HttpEntity entity = ((HttpEntityEnclosingRequest) request).getEntity();
-            if (entity != null) {
-                body = EntityUtils.toString(entity, StandardCharsets.UTF_8);
-                contentType = entity.getContentType() == null ? null : entity.getContentType().getValue();
-            }
-        }
+        HttpEntity entity = request instanceof HttpEntityEnclosingRequest
+                ? ((HttpEntityEnclosingRequest) request).getEntity() : null;
         RequestConfig config = request instanceof HttpRequestBase ? ((HttpRequestBase) request).getConfig() : null;
-        return new CapturedRequest(request.getMethod(), request.getURI(), headers, body, contentType, config);
+        return new CapturedRequest(request.getMethod(), request.getURI(), headers, entity, config);
     }
 
     // ------------------------------------------------------------------ accessors
@@ -161,6 +163,11 @@ public final class CapturedRequest {
     /** @return the body text, or {@code null} when the request has no entity */
     public String getBody() {
         return body;
+    }
+
+    /** @return a copy of the body bytes, or {@code null} when the request has no entity */
+    public byte[] getBodyBytes() {
+        return bodyBytes == null ? null : bodyBytes.clone();
     }
 
     /**
