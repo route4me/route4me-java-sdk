@@ -6,6 +6,9 @@ import com.route4me.sdk.RequestMethod;
 import com.route4me.sdk.exception.APIException;
 import org.apache.http.HttpEntity;
 
+import java.util.Collections;
+import java.util.StringJoiner;
+
 /** Manages the members of the team through the V5 API ({@code https://wh.route4me.com/modules/api/v5.0/team}). */
 public class TeamManagementManagerV5 extends Manager {
     private static final String TEAM_USERS_EP = V5_BASE + "/team/users";
@@ -95,20 +98,46 @@ public class TeamManagementManagerV5 extends Manager {
      * Updates a team member: {@code PATCH https://wh.route4me.com/modules/api/v5.0/team/users/{userId}}, with the
      * request as the JSON body. The spec and the C# SDK ({@code UpdateTeamMember}) send {@code PATCH}.
      *
-     * <p>To add skills to a driver, as the C# SDK's {@code AddSkillsToDriver} does, send them in the custom data,
-     * separated by commas: {@code request.setCustomData(Collections.singletonMap("driver_skills", "Forklift,Hazmat"))}.
-     *
      * @param userId the member ID
      * @param request the new values; the spec requires {@code member_email}
      * @return the updated member
      * @throws IllegalArgumentException if {@code request} is {@code null} or has no {@code member_email}
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
+     * @see #addSkillsToDriver(long, String, String[])
      */
     public TeamMember updateTeamMember(long userId, TeamMemberRequest request) throws APIException {
         requireMember(request);
         require(request.getMemberEmail(), "member_email");
         return this.makeRequest(RequestMethod.PATCH, v5Builder(TEAM_USERS_EP, userId), this.gson.toJson(request),
                 TeamMember.class);
+    }
+
+    /**
+     * Assigns skills to a driver in one team-member update. The supplied names are sent in order
+     * as the comma-separated value of {@code custom_data.driver_skills}.
+     *
+     * @param userId the driver's member ID
+     * @param memberEmail the driver's current email address, required by the update endpoint
+     * @param skills the skill names to assign
+     * @return the updated member, or {@code null} if the response has no member
+     * @throws IllegalArgumentException if the email, skills array, or any skill name is null or empty
+     * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
+     */
+    public TeamMember addSkillsToDriver(long userId, String memberEmail, String[] skills) throws APIException {
+        if (skills == null || skills.length == 0) {
+            throw new IllegalArgumentException("Supply at least one driver skill");
+        }
+        StringJoiner names = new StringJoiner(",");
+        for (String skill : skills) {
+            if (skill == null || skill.isEmpty()) {
+                throw new IllegalArgumentException("Each driver skill needs a name");
+            }
+            names.add(skill);
+        }
+        TeamMemberRequest request = new TeamMemberRequest();
+        request.setMemberEmail(memberEmail);
+        request.setCustomData(Collections.singletonMap("driver_skills", names.toString()));
+        return updateTeamMember(userId, request);
     }
 
     /**
