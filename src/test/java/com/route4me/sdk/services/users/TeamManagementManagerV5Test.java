@@ -1,5 +1,6 @@
 package com.route4me.sdk.services.users;
 
+import com.google.gson.JsonParser;
 import com.route4me.sdk.AsyncJob;
 import com.route4me.sdk.testsupport.MockHttp;
 import org.junit.Rule;
@@ -231,6 +232,49 @@ public class TeamManagementManagerV5Test {
         http.request().assertEndpoint("PATCH", HOST, USERS_EP + "/1002")
                 .assertJson("custom_data.driver_skills", "Forklift,Hazmat")
                 .assertJsonLacks("member_first_name", "OWNER_MEMBER_ID");
+    }
+
+    @Test
+    public void addSkillsToDriverPatchesOnlyEmailAndSkillsInInputOrder() throws Exception {
+        TeamManagementManagerV5 manager = manager();
+        http.respond(200, json("{'member_id':1002,'custom_data':{'driver_skills':'Hazmat,Forklift'}}"));
+        String expectedBody = json("{'member_email':'driver@example.com',"
+                + "'custom_data':{'driver_skills':'Hazmat,Forklift'}}");
+
+        TeamMember updated = manager.addSkillsToDriver(1002L, "driver@example.com",
+                new String[] {"Hazmat", "Forklift"});
+
+        assertEquals(JsonParser.parseString(expectedBody),
+                http.request().assertEndpoint("PATCH", HOST, USERS_EP + "/1002").assertApiKeyAsBearer().jsonBody());
+        assertEquals(Long.valueOf(1002), updated.getMemberId());
+        assertEquals("Hazmat,Forklift", updated.getCustomData().get("driver_skills"));
+    }
+
+    @Test
+    public void addSkillsToDriverAcceptsNoContent() throws Exception {
+        TeamManagementManagerV5 manager = manager();
+        http.respondWithoutBody(204);
+
+        assertNull(manager.addSkillsToDriver(1002L, "driver@example.com", new String[] {"Hazmat"}));
+        http.request().assertEndpoint("PATCH", HOST, USERS_EP + "/1002")
+                .assertJson("custom_data.driver_skills", "Hazmat");
+    }
+
+    @Test
+    public void addSkillsToDriverRequiresEmailAndNamedSkillsBeforeSending() {
+        TeamManagementManagerV5 manager = manager();
+        String email = "driver@example.com";
+        String[] skills = {"Hazmat"};
+
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addSkillsToDriver(1002L, null, skills));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addSkillsToDriver(1002L, "", skills));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addSkillsToDriver(1002L, email, null));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addSkillsToDriver(1002L, email, new String[0]));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.addSkillsToDriver(1002L, email, new String[] {"Hazmat", null}));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.addSkillsToDriver(1002L, email, new String[] {""}));
+        http.assertNoRequests();
     }
 
     @Test
