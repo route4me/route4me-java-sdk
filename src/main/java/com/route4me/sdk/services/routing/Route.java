@@ -1,5 +1,6 @@
 package com.route4me.sdk.services.routing;
 
+import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
 import com.route4me.sdk.queryconverter.QueryParameter;
 import com.route4me.sdk.services.notes.Note;
@@ -92,6 +93,8 @@ public class Route extends DataObject {
     private List<Direction> routeDirections;
     @SerializedName("notes")
     private List<Note> notes;
+    /** Route path points, including points read from an encoded polyline. */
+    @JsonAdapter(RoutePathAdapterFactory.class)
     @SerializedName("path")
     private List<GeoCoordinates> path;
     @SerializedName("unique_destination_count")

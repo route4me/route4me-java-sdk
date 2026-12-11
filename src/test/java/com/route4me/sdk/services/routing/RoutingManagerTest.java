@@ -709,6 +709,55 @@ public class RoutingManagerTest {
         assertEquals(1, found.size());
     }
 
+    @Test
+    public void getRouteDecodesPolylineDeltasInRouteAndStopPaths() throws Exception {
+        RoutingManager manager = manager();
+        String encoded = "_p~iF~ps|U_ulLnnqC_mqNvxq`@";
+        http.respond(200, json("{'path':'" + encoded + "','addresses':[{'path_to_next':'" + encoded
+                + "'},{'path_to_next':''},{}]}"));
+        RoutesRequest request = new RoutesRequest().setId("ROUTE-A1").setRoutePathOutput("Points")
+                .setCompressPathPoints(true);
+
+        Route route = manager.getRoute(request);
+
+        assertEquals(3, route.getPath().size());
+        assertPoint(route.getPath().get(0), 38.5, -120.2);
+        assertPoint(route.getPath().get(1), 40.7, -120.95);
+        assertPoint(route.getPath().get(2), 43.252, -126.453);
+        assertEquals(route.getPath(), route.getAddresses().get(0).getPathtoNext());
+        assertTrue(route.getAddresses().get(1).getPathtoNext().isEmpty());
+        assertNull(route.getAddresses().get(2).getPathtoNext());
+    }
+
+    @Test
+    public void ordinaryPathArraysRemainReadableAndWritable() throws Exception {
+        RoutingManager manager = manager();
+        http.respond(200, json("{'route_id':'ROUTE-A1','path':[{'lat':1.25,'lng':-2.5}],"
+                + "'addresses':[{'path_to_next':[{'lat':3.5,'lng':4.75}]}]}"));
+        http.respond(200, "{}");
+
+        Route route = manager.getRoute(new RoutesRequest().setId("ROUTE-A1"));
+        assertPoint(route.getPath().get(0), 1.25, -2.5);
+        assertPoint(route.getAddresses().get(0).getPathtoNext().get(0), 3.5, 4.75);
+        manager.updateRoute(route);
+
+        http.request(1).assertJson("path[0].lng", -2.5).assertJson("addresses[0].path_to_next[0].lat", 3.5);
+    }
+
+    @Test
+    public void invalidOrIncompletePolylineFailsTheRouteRead() {
+        RoutingManager manager = manager();
+        for (String invalid : Arrays.asList("?", "_", " !", "~~~~~~~?")) {
+            http.respond(200, json("{'addresses':[{'path_to_next':'" + invalid + "'}]}"));
+            http.expectApiException(() -> manager.getRoute(new RoutesRequest().setId("ROUTE-A1")));
+        }
+    }
+
+    private static void assertPoint(GeoCoordinates point, double latitude, double longitude) {
+        assertEquals(latitude, point.getLatitude(), 0.000001);
+        assertEquals(longitude, point.getLongitude(), 0.000001);
+    }
+
     // ------------------------------------------------------------------ route actions
 
     @Test
