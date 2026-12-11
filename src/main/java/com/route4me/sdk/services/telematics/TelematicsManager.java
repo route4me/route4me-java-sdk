@@ -24,7 +24,7 @@ import org.apache.http.message.BasicNameValuePair;
 
 /**
  * Manages telematics integrations: the member registration and the vendor connections through the V4 API
- * ({@code https://api.route4me.com/api.v4/telematics}), and the vendor catalog and the creation and update of
+ * ({@code https://api.route4me.com/api.v4/telematics}), and the vendor catalog and the listing, creation and update of
  * connections through the V5 API ({@code https://wh.route4me.com/modules/api/v5.0/telematics}).
  * The methods of the retired {@code telematics.route4me.com} host are deprecated: they throw an
  * {@link APIException} without sending a request, since the API key goes only to {@code api.route4me.com} and
@@ -50,7 +50,7 @@ public class TelematicsManager extends Manager {
     public static final String TELEMATICS_VENDORS_V5 = "/modules/api/v5.0/telematics/vendors";
     /** The vendor catalog on the V5 API. */
     public static final String TELEMATICS_VENDORS_ALL_V5 = "/modules/api/v5.0/telematics/vendors/all";
-    /** The telematics connections on the V5 API: {@code POST}, and {@code PUT ...?connection_token=...}. */
+    /** The collection of telematics connections on the V5 API. */
     public static final String TELEMATICS_CONNECTIONS_V5 = "/modules/api/v5.0/telematics/connections";
 
     /**
@@ -118,6 +118,41 @@ public class TelematicsManager extends Manager {
         builder.setParameter("api_token", apiToken);
         return makeRequest(RequestMethod.GET, builder, "", new TypeToken<ArrayList<TelematicsConnection>>() {
         }.getType());
+    }
+
+    /**
+     * Lists the authenticated member's V5 telematics connections with the server's default pagination.
+     *
+     * @return the connections on the default page
+     * @throws APIException if the request fails or the response cannot be parsed
+     */
+    public TelematicsConnectionV5[] getTelematicsConnectionsV5() throws APIException {
+        return getTelematicsConnectionsV5(null, null, null);
+    }
+
+    /**
+     * Lists the authenticated member's connections with {@code GET /modules/api/v5.0/telematics/connections}.
+     *
+     * @param connectionToken the optional token of a particular connection
+     * @param page the page number, starting at 1, or {@code null} for the server default
+     * @param perPage the number of connections per page, from 1 to 100, or {@code null} for the server default
+     * @return the matching connections on the requested page
+     * @throws IllegalArgumentException if either pagination value is outside its range
+     * @throws APIException if the request fails or the response cannot be parsed
+     */
+    public TelematicsConnectionV5[] getTelematicsConnectionsV5(String connectionToken, Integer page, Integer perPage)
+            throws APIException {
+        if (page != null && page < 1) {
+            throw new IllegalArgumentException("page must be at least 1");
+        }
+        if (perPage != null && (perPage < 1 || perPage > 100)) {
+            throw new IllegalArgumentException("per_page must be between 1 and 100");
+        }
+        URIBuilder builder = v5Builder(TELEMATICS_CONNECTIONS_V5);
+        setIfPresent(builder, "connection_token", connectionToken);
+        setIfPresent(builder, "page", page);
+        setIfPresent(builder, "per_page", perPage);
+        return makeRequest(RequestMethod.GET, builder, "", TelematicsConnectionV5[].class);
     }
 
     /**
