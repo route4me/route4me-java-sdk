@@ -9,7 +9,14 @@ permissions:
   contents: read
 
 jobs:
+  security:
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/sdk-security.yml
+
   deploy:
+    needs: security
     name: Build and Deploy to Maven Central
     runs-on: ubuntu-latest
 
