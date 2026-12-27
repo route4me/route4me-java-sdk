@@ -2,27 +2,39 @@ package com.route4me.sdk.examples.locations;
 
 import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.services.locations.LocationCombinedRequest;
+import com.route4me.sdk.services.locations.LocationCombinedResource;
 import com.route4me.sdk.services.locations.LocationFilters;
 import com.route4me.sdk.services.locations.LocationManager;
-import java.io.IOException;
+import java.io.PrintStream;
 
 /**
- * Reads the first page of address book locations with its configuration through
- * {@link LocationManager#getLocationsCombined}. Set {@code R4M_API_KEY}; optionally set {@code LOCATION_QUERY} to
- * search for matching locations.
+ * Prints the location and column counts for the first page from {@link LocationManager#getLocationsCombined}.
+ * Set {@code R4M_API_KEY} and optionally {@code LOCATION_QUERY} to search for matching locations.
  */
 public class GetLocationsCombined {
     public static void main(String[] args) {
-        LocationFilters filters = new LocationFilters();
-        filters.setSearchQuery(System.getenv("LOCATION_QUERY"));
+        String query = System.getenv("LOCATION_QUERY");
+        LocationQuery.run(System.getenv("R4M_API_KEY"), System.out, System.err,
+                (manager, out) -> printLocations(manager, query, out));
+    }
+
+    static void printLocations(LocationManager manager, String query, PrintStream out) throws APIException {
         LocationCombinedRequest request = new LocationCombinedRequest();
-        request.setFilters(filters);
+        if (query != null && !query.trim().isEmpty()) {
+            LocationFilters filters = new LocationFilters();
+            filters.setSearchQuery(query);
+            request.setFilters(filters);
+        }
         request.setPage(1);
         request.setPerPage(10);
-        try (LocationManager manager = new LocationManager(System.getenv("R4M_API_KEY"))) {
-            System.out.println(manager.getLocationsCombined(request));
-        } catch (APIException | IOException e) {
-            e.printStackTrace();
+        LocationCombinedResource result = manager.getLocationsCombined(request);
+        if (result == null || result.getData() == null || result.getData().getItems() == null) {
+            out.println("No location data returned.");
+            return;
+        }
+        out.println("Locations on this page: " + result.getData().getItems().size());
+        if (result.getConfig() != null && result.getConfig().getColumns() != null) {
+            out.println("Configured columns: " + result.getConfig().getColumns().size());
         }
     }
 }
