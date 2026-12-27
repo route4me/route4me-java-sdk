@@ -2,12 +2,13 @@ package com.route4me.sdk.examples.customers;
 
 import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.services.customers.CustomerManager;
+import com.route4me.sdk.services.customers.CustomerResource;
 import com.route4me.sdk.services.customers.CustomerStoreRequest;
 import java.io.IOException;
 
 /**
  * Renames a customer with {@link CustomerManager#updateCustomer}. Set {@code CUSTOMER_ID} to a test customer and
- * {@code CUSTOMER_NAME} to its new name. Other fields are left unchanged.
+ * {@code CUSTOMER_NAME} to its new name. The request sends only the name.
  */
 public class UpdateCustomer {
     public static void main(String[] args) {
@@ -17,12 +18,17 @@ public class UpdateCustomer {
             System.err.println("Set CUSTOMER_ID to a test customer and CUSTOMER_NAME to its new name.");
             return;
         }
-        CustomerStoreRequest request = new CustomerStoreRequest();
-        request.setName(name.trim());
         try (CustomerManager manager = new CustomerManager(System.getenv("R4M_API_KEY"))) {
-            System.out.println(manager.updateCustomer(customerId.trim(), request));
+            System.out.println(rename(manager, customerId.trim(), name.trim()));
         } catch (APIException | IOException e) {
             e.printStackTrace();
         }
+    }
+
+    static String rename(CustomerManager manager, String customerId, String name) throws APIException {
+        CustomerStoreRequest request = new CustomerStoreRequest();
+        request.setName(name);
+        CustomerResource result = manager.updateCustomer(customerId, request);
+        return result == null ? "No customer details were returned." : "Updated customer: " + result.getName();
     }
 }
