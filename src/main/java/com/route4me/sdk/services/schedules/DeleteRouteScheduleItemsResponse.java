@@ -6,9 +6,9 @@ import lombok.Data;
 import java.util.List;
 
 /**
- * The answer of {@link SchedulesManager#deleteRouteScheduleItems(String)}. The route schedules spec answers with the
- * remaining route schedules ({@code {"data": [...]}}), and the C# SDK reads a status ({@code {"status": true}}), so
- * both are read: the field the reply does not carry is {@code null}.
+ * The answer of {@code SchedulesManager.deleteRouteScheduleItems}. The API replies with a status
+ * ({@code {"status": true}}), so {@code data} is {@code null}. A reply with a list of route schedules
+ * ({@code {"data": [...]}}) is read too, and then {@code status} is {@code null}.
  */
 @Data
 public class DeleteRouteScheduleItemsResponse {

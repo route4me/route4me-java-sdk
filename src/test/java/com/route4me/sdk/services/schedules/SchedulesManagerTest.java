@@ -194,6 +194,7 @@ public class SchedulesManagerTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation") // deleteRouteScheduleItems is deprecated but must send the same request
     public void deleteRouteScheduleAndItems() throws Exception {
         SchedulesManager manager = manager();
         http.respondToAll(200, STATUS_TRUE);
@@ -202,14 +203,15 @@ public class SchedulesManagerTest {
         DeleteRouteScheduleItemsResponse items = manager.deleteRouteScheduleItems("ROUTE-A1");
 
         http.request(0).assertEndpoint("DELETE", HOST, BASE + "/route-schedules/ROUTE-A1").assertNoBody();
-        http.request(1).assertEndpoint("DELETE", HOST, BASE + "/route-schedules/ROUTE-A1/items").assertNoBody();
+        http.request(1).assertEndpoint("DELETE", HOST, BASE + "/route-schedules/ROUTE-A1").assertNoBody();
         assertTrue(deleted.getStatus());
         assertTrue(items.getStatus());
         assertNull(items.getData());
     }
 
     @Test
-    public void deleteRouteScheduleItemsReadsTheListTheSpecAnswers() throws Exception {
+    @SuppressWarnings("deprecation") // deleteRouteScheduleItems is deprecated but stays tested
+    public void deleteRouteScheduleItemsReadsAListReply() throws Exception {
         SchedulesManager manager = manager();
         http.respond(200, ROUTE_SCHEDULE_LIST);
 
@@ -384,6 +386,7 @@ public class SchedulesManagerTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation") // the deprecated deleteRouteScheduleItems must refuse them too
     public void emptyPathIdsAreRejectedBeforeSending() {
         final SchedulesManager manager = manager();
 
