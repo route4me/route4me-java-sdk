@@ -222,18 +222,30 @@ public class UsersManagerTest {
     }
 
     @Test
+    public void validateSessionReturnsAnUnauthenticatedMemberForARejectedSession() throws Exception {
+        UsersManager manager = manager();
+        http.respond(200, json("{'authenticated':false,'member_id':0}"));
+
+        MemberResponse session = manager.validateSession("EXPIRED-SESSION-1", 1001L);
+
+        assertEquals(Boolean.FALSE, session.getAuthenticated());
+        assertEquals(Long.valueOf(0), session.getMemberId());
+    }
+
+    @Test
     public void validateSessionPropagatesAnHttpError() {
         UsersManager manager = manager();
-        String sessionGuid = "EXPIRED-SESSION-1";
-        http.respond(401, json("{'errors':['Session expired']}"));
+        String sessionGuid = "SESSION-GUID-1";
+        http.respond(403, json("{'errors':['Forbidden']}"));
 
         APIException error = http.expectApiException(() -> manager.validateSession(sessionGuid, 1001L));
 
         http.request().assertEndpoint("GET", HOST, "/datafeed/session/validate_session.php")
                 .assertQuery("session_guid", sessionGuid);
-        assertEquals(401, error.getStatusCode());
-        assertEquals(Collections.singletonList("Session expired"), error.getErrors());
+        assertEquals(403, error.getStatusCode());
+        assertEquals(Collections.singletonList("Forbidden"), error.getErrors());
         assertFalse(error.getMessage().contains(sessionGuid));
+        assertFalse(error.getUrl().contains(sessionGuid));
     }
 
     @Test
