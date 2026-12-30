@@ -30,4 +30,10 @@ public class TelematicsVendorsV5Request {
     private Integer page;
     /** The number of vendors per page, from 1 to 500 ({@code per_page}). */
     private Integer perPage;
+
+    /**
+     * Vendor IDs to filter by before pagination. Each ID is sent as a separate {@code vendors[]} parameter.
+     * Both {@code null} and an empty list omit this filter.
+     */
+    private List<Long> vendorIds;
 }

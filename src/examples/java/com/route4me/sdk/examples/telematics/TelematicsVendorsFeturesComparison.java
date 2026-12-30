@@ -4,60 +4,55 @@ import com.route4me.sdk.examples.utils.ExampleInput;
 import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.services.telematics.TelematicsManager;
 import com.route4me.sdk.services.telematics.TelematicsVendorInfo;
+import com.route4me.sdk.services.telematics.TelematicsVendorsV5Request;
 import com.route4me.sdk.services.telematics.TelematicsVendorsV5Response;
-import java.util.LinkedHashSet;
+import java.io.IOException;
 import java.util.List;
-import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Compares some telematics vendors side by side: it reads the vendor catalog with
- * {@link TelematicsManager#getTelematicsVendorsV5()}
- * ({@code GET https://wh.route4me.com/modules/api/v5.0/telematics/vendors/all}) and prints, for each vendor ID it is
- * given, the name, whether Route4Me integrates it ({@code is_integrated}), its size and its website. The catalog has no
- * feature list per vendor; filter the catalog by feature with the {@code feature} of a
- * {@code TelematicsVendorsV5Request} instead (see {@code TelematicsSearchVendors}).
+ * Compares vendor names, integration status, sizes and websites on the first page returned by
+ * {@link TelematicsManager#getTelematicsVendorsV5(TelematicsVendorsV5Request)}. The server selects vendors
+ * by their numeric IDs using repeated {@code vendors[]} parameters.
  *
- * <p>Give the vendor IDs of the V5 catalog as arguments, or in {@code TELEMATICS_VENDOR_IDS}, separated by commas.
+ * <p>Set {@code R4M_API_KEY}. Supply vendor IDs as arguments or as a comma-separated list in
+ * {@code TELEMATICS_VENDOR_IDS}.
  */
 public class TelematicsVendorsFeturesComparison {
 
     public static void main(String[] args) {
         String text = args.length > 0 ? String.join(",", args) : System.getenv("TELEMATICS_VENDOR_IDS");
-        List<String> ids = ExampleInput.toList(args.length > 0 ? "The argument list" : "TELEMATICS_VENDOR_IDS", text);
-        if (ids == null) {
+        String source = args.length > 0 ? "The argument list" : "TELEMATICS_VENDOR_IDS";
+        List<Long> vendorIds = ExampleInput.toLongs(source, text);
+        if (vendorIds == null) {
             return;
         }
-        Set<String> vendorIds = new LinkedHashSet<>(ids);
         if (vendorIds.isEmpty()) {
-            System.err.println("Give the vendor IDs to compare as arguments, or in TELEMATICS_VENDOR_IDS (comma"
-                    + " separated); TelematicsGetVendorsInfo lists the catalog with its IDs.");
+            System.err.println("Give numeric vendor IDs as arguments or set TELEMATICS_VENDOR_IDS.");
             return;
         }
         String apiKey = System.getenv("R4M_API_KEY");
-        TelematicsManager manager = new TelematicsManager(apiKey);
-        try {
-            TelematicsVendorsV5Response catalog = manager.getTelematicsVendorsV5();
-            if (catalog == null || catalog.getData() == null) {
-                System.out.println("The vendor catalog is empty");
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            System.err.println("Set R4M_API_KEY to your Route4Me API key.");
+            return;
+        }
+        try (TelematicsManager manager = new TelematicsManager(apiKey)) {
+            TelematicsVendorsV5Request request = new TelematicsVendorsV5Request().setVendorIds(vendorIds)
+                    .setPage(1).setPerPage(Math.min(500, vendorIds.size()));
+            TelematicsVendorsV5Response catalog = manager.getTelematicsVendorsV5(request);
+            if (catalog == null || catalog.getData() == null || catalog.getData().isEmpty()) {
+                System.out.println("No matching vendors returned.");
                 return;
             }
-            Set<String> found = new LinkedHashSet<>();
             for (TelematicsVendorInfo vendor : catalog.getData()) {
-                if (vendor == null || !vendorIds.contains(vendor.getVendorID())) {
+                if (vendor == null) {
                     continue;
                 }
-                found.add(vendor.getVendorID());
                 System.out.println(vendor.getVendorID() + " " + vendor.getName() + ": integrated "
                         + vendor.getIsIntegrated() + ", size " + vendor.getSize() + ", " + vendor.getWebsiteURL());
             }
-            for (String id : vendorIds) {
-                if (!found.contains(id)) {
-                    System.out.println(id + ": not in the catalog");
-                }
-            }
-        } catch (APIException ex) {
+        } catch (APIException | IOException ex) {
             Logger.getLogger(TelematicsVendorsFeturesComparison.class.getName()).log(Level.SEVERE, ex.toString());
         }
     }

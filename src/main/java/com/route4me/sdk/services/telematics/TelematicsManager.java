@@ -559,8 +559,10 @@ public class TelematicsManager extends Manager {
      * <p>This replaces the deprecated {@link #getTelematicsVendorsInfo()} and the
      * {@code searchVendorBy...} methods, whose host is retired.
      *
-     * @param filters the filters, or {@code null} for the whole catalog; booleans are sent
-     *                as {@code 1} or {@code 0}
+     * <p>The server filters by vendor ID ({@code vendors[]}) before applying {@code page} and {@code per_page}.
+     *
+     * @param filters the catalog filters and paging options, or {@code null} for the server defaults.
+     *                Boolean values are sent as {@code 1} or {@code 0}.
      * @return the matching vendors, under {@code data}
      * @throws APIException if the request fails
      */
@@ -571,6 +573,7 @@ public class TelematicsManager extends Manager {
             setIfPresent(builder, "country", filters.getCountry());
             setIfPresent(builder, "feature", filters.getFeature());
             builder.addParameters(QueryConverter.toBracketedParameters("features", filters.getFeatures()));
+            builder.addParameters(QueryConverter.toBracketedParameters("vendors", filters.getVendorIds()));
             setIfPresent(builder, "size", filters.getSize());
             setIfPresent(builder, "is_integrated", flag(filters.getIsIntegrated()));
             setIfPresent(builder, "display_hidden", flag(filters.getDisplayHidden()));
