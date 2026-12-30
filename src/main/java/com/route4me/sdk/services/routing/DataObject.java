@@ -37,7 +37,10 @@ public class DataObject {
     /** The name of the driver ({@code driver_alias}). */
     @SerializedName("driver_alias")
     private String driverAlias;
-    /** Whether new addresses go where they fit best in the route, rather than at the end ({@code optimal_position}). */
+    /**
+     * Whether to insert new addresses where they fit best in the route ({@code optimal_position}).
+     * By default, the API inserts them immediately after the start.
+     */
     @SerializedName("optimal_position")
     private Boolean optimalPosition;
 
