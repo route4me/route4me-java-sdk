@@ -109,6 +109,68 @@ public class OrdersManagerTest {
     }
 
     @Test
+    public void getOrdersMapsTextAndNumbersInTheReturnedFieldOrder() throws Exception {
+        OrdersManager manager = manager();
+        http.respond(200, json("{'fields':['address_alias','order_id','EXT_FIELD_first_name','is_pending'],"
+                + "'results':[['Store, East',9007199254740993,'Sam',1],['Depot','7002',null,0]],'total':2}"));
+        String fields = "order_id,EXT_FIELD_first_name,address_alias,is_pending";
+
+        List<Order> orders = manager.getOrders(new OrderRequest().setFields(fields).setLimit(2));
+
+        http.request().assertEndpoint("GET", HOST, ORDERS_EP).assertApiKeyInQuery().assertNoBody()
+                .assertQuery("fields", fields).assertQuery("limit", "2");
+        assertEquals(2, orders.size());
+        assertEquals(Long.valueOf(9007199254740993L), orders.get(0).getId());
+        assertEquals("Store, East", orders.get(0).getAddressAlias());
+        assertEquals("Sam", orders.get(0).getFirstName());
+        assertEquals(Boolean.TRUE, orders.get(0).getPending());
+        assertNull(orders.get(0).getMemberID());
+        assertEquals(Long.valueOf(7002L), orders.get(1).getId());
+        assertNull(orders.get(1).getFirstName());
+        assertEquals(Boolean.FALSE, orders.get(1).getPending());
+    }
+
+    @Test
+    public void getOrdersUsesRequestedFieldsWhenTheResponseOmitsColumnNames() throws Exception {
+        OrdersManager manager = manager();
+        http.respond(200, json("{'results':[[42,7001,'00123']]}"));
+
+        List<Order> orders = manager.getOrders(new OrderRequest().setFields("member_id, order_id,address_zip"));
+
+        assertEquals(Long.valueOf(42), orders.get(0).getMemberID());
+        assertEquals(Long.valueOf(7001), orders.get(0).getId());
+        assertEquals("00123", orders.get(0).getAddressZip());
+    }
+
+    @Test
+    public void getOrdersPreservesMissingAndEmptyResultsWhenSelectingFields() throws Exception {
+        OrdersManager manager = manager();
+        OrderRequest request = new OrderRequest().setFields("order_id");
+        http.respondWithoutBody(200).respond(200, "{}").respond(200, json("{'results':null}"))
+                .respond(200, json("{'results':[]}"));
+
+        assertNull(manager.getOrders(request));
+        assertNull(manager.getOrders(request));
+        assertNull(manager.getOrders(request));
+        assertTrue(manager.getOrders(request).isEmpty());
+    }
+
+    @Test
+    public void getOrdersRejectsAmbiguousColumnsAndInvalidRows() {
+        OrdersManager manager = manager();
+        OrderRequest request = new OrderRequest().setFields("order_id,address_alias");
+        http.respond(200, json("{'fields':['order_id','order_id'],'results':[[1,2]]}"))
+                .respond(200, json("{'fields':[null,'address_alias'],'results':[[1,'Depot']]}"))
+                .respond(200, json("{'results':[[1]]}"))
+                .respond(200, json("{'results':[['invalid','Depot']]}"));
+
+        http.expectApiException(() -> manager.getOrders(request));
+        http.expectApiException(() -> manager.getOrders(request));
+        http.expectApiException(() -> manager.getOrders(request));
+        http.expectApiException(() -> manager.getOrders(request));
+    }
+
+    @Test
     public void getOrdersDoesNotSendJavaToStringAsTheFilter() throws Exception {
         OrdersManager manager = manager();
         http.respond(200, ordersPage());
