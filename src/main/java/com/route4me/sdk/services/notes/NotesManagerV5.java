@@ -66,6 +66,10 @@ public class NotesManagerV5 extends Manager {
      * Updates a note: {@code POST https://wh.route4me.com/modules/api/v5.0/notes/{noteId}}, with the request as the
      * JSON body.
      *
+     * <p>Omitting {@code strUpdateType} resets the note's {@code activity_type}. To change only the text, first
+     * call {@link #getNote(String)} and copy the current nonempty activity type to
+     * {@code request.setUpdateType(...)} and the device type to {@code request.setDeviceType(...)}.
+     *
      * @param noteId the note ID
      * @param request the new text or attachment
      * @return the updated note
