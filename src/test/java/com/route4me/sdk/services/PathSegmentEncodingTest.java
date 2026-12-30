@@ -84,6 +84,7 @@ public class PathSegmentEncodingTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation") // the deprecated deleteRouteScheduleItems must refuse them too
     public void routeIdsWithASlashAreRefused() throws Exception {
         final RouteStatusManager status = http.install(new RouteStatusManager(MockHttp.API_KEY));
         final RouteCustomDataManager customData = http.install(new RouteCustomDataManager(MockHttp.API_KEY));

@@ -257,20 +257,23 @@ public class SchedulesManager extends Manager {
     }
 
     /**
-     * Deletes the schedule items of a route: {@code DELETE
-     * https://wh.route4me.com/modules/api/v5.0/recurring-routes/route-schedules/{routeId}/items}.
+     * Removes the schedule of a route and keeps the route: {@code DELETE
+     * https://wh.route4me.com/modules/api/v5.0/recurring-routes/route-schedules/{routeId}}, the request of
+     * {@link #deleteRouteSchedule(String)}.
      *
-     * <p>The route schedules spec answers with the route schedules ({@code {"data": [...]}}), the C# SDK reads a
-     * status ({@code {"status": true}}); the answer reads both.
+     * <p>Version 2.0.0 sent {@code DELETE .../route-schedules/{routeId}/items}, which deletes the route itself.
      *
      * @param routeId the route ID
-     * @return the answer: {@code status} or {@code data}, whichever the reply carries
+     * @return the answer: the API replies {@code {"status": true}}, so {@code status} is set and {@code data} is
+     *     {@code null}
      * @throws IllegalArgumentException if {@code routeId} is {@code null}, empty, {@code .} or {@code ..}, or contains
      *     {@code /}, {@code \} or {@code ;}; nothing is sent
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
+     * @deprecated use {@link #deleteRouteSchedule(String)}, which sends the same request
      */
+    @Deprecated
     public DeleteRouteScheduleItemsResponse deleteRouteScheduleItems(String routeId) throws APIException {
-        URIBuilder builder = v5Builder(ROUTE_SCHEDULES_EP, routeId, "items");
+        URIBuilder builder = v5Builder(ROUTE_SCHEDULES_EP, routeId);
         return this.makeRequest(RequestMethod.DELETE, builder, "", DeleteRouteScheduleItemsResponse.class);
     }
 

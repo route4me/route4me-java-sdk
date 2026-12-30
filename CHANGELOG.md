@@ -4,6 +4,14 @@ This is the history of changes of the Route4Me Java SDK (`io.github.route4me:rou
 
 > Please follow this [guide](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Fixed
+- `SchedulesManager.deleteRouteScheduleItems` removes only the schedule of the route. In 2.0.0 it sent `DELETE /recurring-routes/route-schedules/{routeId}/items`, which deletes the route itself; it now sends `DELETE /recurring-routes/route-schedules/{routeId}`, which keeps the route. The API replies `{"status": true}`, so `getStatus()` is set and `getData()` is `null`.
+
+### Deprecated
+- `SchedulesManager.deleteRouteScheduleItems`: use `deleteRouteSchedule`, which sends the same request.
+
 ## [2.0.0] - 2026-12-03
 
 This is a major release: it removes and changes public API (see **Breaking changes**). The SDK still targets **Java 8**: the jar is built with `--release 8` and runs unchanged on Java 11, 17, 21 and later. CI tests it on JDK 8, 11, 17 and 21.
