@@ -8,7 +8,8 @@ import java.io.IOException;
 /**
  * Adds skills to a driver with {@link TeamManagementManagerV5#addSkillsToDriver(long, String[])}.
  * Set {@code MEMBER_ID} to a driver of a test account. The helper reads the member before PATCH and
- * keeps the existing skills, other custom data, facilities, vehicles and optimization profile.
+ * preserves the skills, custom data and assignments returned by the lookup. Use a key that can view
+ * assigned facilities because the update can clear hidden facility links.
  */
 public class AddSkillsToDriverV5 {
     public static void main(String[] args) {

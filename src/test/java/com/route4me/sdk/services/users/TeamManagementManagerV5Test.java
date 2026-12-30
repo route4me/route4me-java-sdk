@@ -276,14 +276,69 @@ public class TeamManagementManagerV5Test {
     }
 
     @Test
+    public void addSkillsUsesTheListWithoutSendingUnavailableFeatures() throws Exception {
+        TeamManagementManagerV5 manager = manager();
+        http.respond(200, json("{'member_email':'driver@example.com','vehicle_ids':['V1'],"
+                + "'skills':['Liftgate','Install'],'custom_data':{'driver_skills':'Stale','shift':'am'}}"));
+        http.respondWithoutBody(204);
+
+        manager.addSkillsToDriver(1002L, new String[] {"Install", "Hazmat"});
+
+        http.request(0).assertEndpoint("GET", HOST, USERS_EP + "/1002");
+        http.request(1).assertEndpoint("PATCH", HOST, USERS_EP + "/1002")
+                .assertJson("custom_data.driver_skills", "Liftgate,Install,Hazmat")
+                .assertJson("custom_data.shift", "am").assertJson("vehicle_ids[0]", "V1")
+                .assertJsonLacks("skills", "facility_ids", "optimization_profile_id");
+    }
+
+    @Test
+    public void addSkillsPreservesEachOptionalAssignmentOnlyWhenReturned() throws Exception {
+        TeamManagementManagerV5 manager = manager();
+        String base = "{'member_email':'driver@example.com','vehicle_ids':[],'custom_data':{'driver_skills':'Lift'},";
+        http.respond(200, json(base + "'facility_ids':['FAC-1']}")).respondWithoutBody(204);
+        http.respond(200, json(base + "'optimization_profile_id':null}")).respondWithoutBody(204);
+
+        manager.addSkillsToDriver(1002L, new String[] {"Hazmat"});
+        manager.addSkillsToDriver(1002L, new String[] {"Hazmat"});
+
+        http.request(1).assertJson("custom_data.driver_skills", "Lift,Hazmat")
+                .assertJson("facility_ids[0]", "FAC-1").assertJsonLacks("optimization_profile_id");
+        http.request(3).assertJson("optimization_profile_id", null).assertJsonLacks("facility_ids");
+    }
+
+    @Test
+    public void addSkillsRejectsACommaInAnExistingSkillBeforePatch() {
+        TeamManagementManagerV5 manager = manager();
+        http.respond(200, json("{'member_email':'driver@example.com','vehicle_ids':[],"
+                + "'custom_data':{'driver_skills':'Lift, heavy'},'skills':['Lift, heavy']}"));
+        http.expectApiException(
+                () -> manager.addSkillsToDriver(1002L, "driver@example.com", new String[] {"Install"}));
+        http.request().assertEndpoint("GET", HOST, USERS_EP + "/1002");
+    }
+
+    @Test
+    public void addSkillsNeverReplacesAnUnreadableSkillsListWithCommaSeparatedText() {
+        TeamManagementManagerV5 manager = manager();
+        String[] malformed = {"'text'", "{}", "[42]", "['  ']", "[null]", "[{}]", "[['Lift']]"};
+        for (String value : malformed) {
+            http.respond(200, json("{'member_email':'driver@example.com','vehicle_ids':[],"
+                    + "'custom_data':{'driver_skills':'Lift'},'skills':" + value + "}"));
+            http.expectApiException(() -> manager.addSkillsToDriver(1002L, new String[] {"Hazmat"}));
+            http.lastRequest().assertMethod("GET");
+        }
+        assertEquals(malformed.length, http.requestCount());
+    }
+
+    @Test
     public void addSkillsDoesNotPatchIfTheLookupFailsOrOmitsAssignments() {
         TeamManagementManagerV5 manager = manager();
         http.respond(403, json("{'error':'Denied'}")).respond(200, MEMBER).respondWithoutBody(204);
-        for (int i = 0; i < 3; i++) {
+        http.respond(200, json("{'member_email':'driver@example.com','vehicle_ids':[]}"));
+        for (int i = 0; i < 4; i++) {
             http.expectApiException(() -> manager.addSkillsToDriver(1002L, new String[] {"Hazmat"}));
             http.request(i).assertEndpoint("GET", HOST, USERS_EP + "/1002");
         }
-        assertEquals(3, http.requestCount());
+        assertEquals(4, http.requestCount());
     }
 
     @Test
