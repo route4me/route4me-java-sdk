@@ -195,8 +195,8 @@ public class TelematicsManagerTest {
         http.respond(200, json("[{'id':9007199254740993,'user_id':4294967297,'root_member_id':4294967298,"
                 + "'vendor_id':4294967299,'name':'North depot','connection_token':'example token+/=',"
                 + "'is_enabled':true,'enable_vehicles_sync':true,'enable_addresses_sync':false,"
-                + "'synced_addresses_count':5,'connection_status':false,'connection_message':'Pending',"
-                + "'connection_state':'pending','connection_state_label':'Pending',"
+                + "'synced_addresses_count':5,'connection_status':false,'connection_message':'Check credentials',"
+                + "'connection_state':4,'connection_state_label':'deactivated_credentials',"
                 + "'metadata':{'asset_id':9007199254740993},'created_at':'2026-01-01T00:00:00Z',"
                 + "'sync_entities':[{'id':'vehicles','alias':'fleet','title':'Vehicles','default_value':true,"
                 + "'total_items':4,'synced_items':3,'last_sync_timestamp':'2026-02-01T00:00:00Z',"
@@ -220,9 +220,9 @@ public class TelematicsManagerTest {
         assertEquals(Boolean.FALSE, first.getEnableAddressesSync());
         assertEquals(Integer.valueOf(5), first.getSyncedAddressesCount());
         assertEquals(Boolean.FALSE, first.getConnectionStatus());
-        assertEquals("Pending", first.getConnectionMessage());
-        assertEquals("pending", first.getConnectionState());
-        assertEquals("Pending", first.getConnectionStateLabel());
+        assertEquals("Check credentials", first.getConnectionMessage());
+        assertEquals(Integer.valueOf(4), first.getConnectionState());
+        assertEquals("deactivated_credentials", first.getConnectionStateLabel());
         assertEquals(Long.valueOf(9007199254740993L), first.getMetadata().get("asset_id"));
         assertEquals("2026-01-01T00:00:00Z", first.getCreatedAt());
         TelematicsConnectionV5.SyncEntity entity = first.getSyncEntities().get(0);
@@ -239,11 +239,25 @@ public class TelematicsManagerTest {
     }
 
     @Test
+    public void getTelematicsConnectionsV5PreservesNullAndNumericActiveStates() throws Exception {
+        TelematicsManager manager = manager();
+        http.respond(200, json("[{'connection_state':null,'connection_state_label':'active'},"
+                + "{'connection_state':1,'connection_state_label':'active'}]"));
+
+        TelematicsConnectionV5[] connections = manager.getTelematicsConnectionsV5();
+
+        assertNull(connections[0].getConnectionState());
+        assertEquals("active", connections[0].getConnectionStateLabel());
+        assertEquals(Integer.valueOf(1), connections[1].getConnectionState());
+        assertEquals("active", connections[1].getConnectionStateLabel());
+    }
+
+    @Test
     public void getTelematicsConnectionV5RequestsOneObjectByToken() throws Exception {
         TelematicsManager manager = manager();
         String connectionToken = "example token+/=";
         http.respond(200, json("{'id':42,'connection_token':'example token+/=',"
-                + "'connection_state':2,'connection_state_label':'Connected'}"));
+                + "'connection_state':2,'connection_state_label':'degraded'}"));
 
         TelematicsConnectionV5 connection = manager.getTelematicsConnectionV5(connectionToken);
 
@@ -252,8 +266,8 @@ public class TelematicsManagerTest {
                 .assertNoQuery("page").assertNoQuery("per_page").assertNoQuery("api_token");
         assertEquals(Long.valueOf(42), connection.getId());
         assertEquals(connectionToken, connection.getConnectionToken());
-        assertEquals("2", connection.getConnectionState());
-        assertEquals("Connected", connection.getConnectionStateLabel());
+        assertEquals(Integer.valueOf(2), connection.getConnectionState());
+        assertEquals("degraded", connection.getConnectionStateLabel());
     }
 
     @Test

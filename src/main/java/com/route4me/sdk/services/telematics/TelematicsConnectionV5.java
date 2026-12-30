@@ -57,9 +57,9 @@ public class TelematicsConnectionV5 {
     @SerializedName("connection_status") private Boolean connectionStatus;
     /** The connection status message. */
     @SerializedName("connection_message") private String connectionMessage;
-    /** The connection state code, read as text. */
-    @SerializedName("connection_state") private String connectionState;
-    /** The display label for the connection state. */
+    /** The numeric connection state. Both {@code 1} and {@code null} indicate an active connection. */
+    @SerializedName("connection_state") private Integer connectionState;
+    /** The API name for the state, such as {@code active}, {@code degraded} or {@code deactivated_credentials}. */
     @SerializedName("connection_state_label") private String connectionStateLabel;
     /** Custom connection data. */
     @SerializedName("metadata")
