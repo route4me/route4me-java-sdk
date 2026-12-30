@@ -4,18 +4,10 @@ import com.route4me.sdk.queryconverter.QueryParameter;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
-/** The query of {@link ActivityManagerV5#getActivities(ActivityRequestV5)}; null fields are not sent. */
+/** Optional filters and paging for the account and route feeds. Null fields are omitted. */
 @Data
 @Accessors(chain = true)
 public class ActivityRequestV5 {
-    /** Text to search for in activity messages ({@code query}). */
-    @QueryParameter("query")
-    private String query;
-
-    /** The route associated with the activities ({@code route_id}). */
-    @QueryParameter("route_id")
-    private String routeId;
-
     /** Activity type, including values outside the V4 {@link ActivityType} enum ({@code activity_type}). */
     @QueryParameter("activity_type")
     private String type;
@@ -23,10 +15,6 @@ public class ActivityRequestV5 {
     /** The member associated with the activities ({@code member_id}). */
     @QueryParameter("member_id")
     private Long memberId;
-
-    /** Whether to include team activities ({@code team}, sent as 1 or 0). */
-    @QueryParameter("team")
-    private Boolean team;
 
     /** The start of the activity date range, as a Unix timestamp ({@code start}). */
     @QueryParameter("start")
@@ -36,11 +24,11 @@ public class ActivityRequestV5 {
     @QueryParameter("end")
     private Long end;
 
-    /** Maximum number of activities to return; the API defaults to 30 ({@code limit}). */
+    /** Maximum number of activities per page ({@code limit}). */
     @QueryParameter("limit")
     private Integer limit;
 
-    /** Number of matching activities to skip; the API defaults to 0 ({@code offset}). */
-    @QueryParameter("offset")
-    private Integer offset;
+    /** Pass the previous page's {@code next_page_cursor} unchanged. Omit it for the first page. */
+    @QueryParameter("start_cursor")
+    private String startCursor;
 }
