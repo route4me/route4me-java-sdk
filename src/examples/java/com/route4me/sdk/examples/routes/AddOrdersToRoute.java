@@ -12,7 +12,8 @@ import java.util.List;
 /**
  * Adds existing orders to a route with {@link RoutingManager#updateRoute(Route)}. Set {@code ROUTE_ID} and
  * {@code ORDER_IDS} to the comma-separated numeric IDs of existing orders in a test account. The addresses body
- * contains each {@code order_id}; the API supplies the order's address data.
+ * contains each {@code order_id}. The API supplies the order's address data and places new stops immediately
+ * after the start of the route by default.
  */
 public class AddOrdersToRoute {
     public static void main(String[] args) {

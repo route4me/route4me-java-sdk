@@ -280,8 +280,8 @@ public class RoutingManager extends Manager {
     }
 
     /**
-     * Adds addresses at the end of a route: {@code PUT https://api.route4me.com/api.v4/route.php?route_id=...}, with
-     * the addresses as the JSON body.
+     * Adds addresses immediately after the start of a route with
+     * {@code PUT https://api.route4me.com/api.v4/route.php?route_id=...} and the addresses in the JSON body.
      *
      * @param routeId the route ID
      * @param addresses the addresses
@@ -299,8 +299,8 @@ public class RoutingManager extends Manager {
      *
      * @param routeId the route ID
      * @param addresses the addresses
-     * @param optimalPosition {@code true} to insert them where they fit best,
-     *     rather than at the end
+     * @param optimalPosition {@code true} to insert them where they fit best, {@code false} for the default
+     *     position immediately after the start
      * @return the route with its new addresses
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
      */
@@ -401,7 +401,7 @@ public class RoutingManager extends Manager {
     /**
      * Updates an address of a route: {@code PUT
      * https://api.route4me.com/api.v4/address.php?route_id=...&route_destination_id=...}, with the address as the
-     * JSON body.
+     * JSON body. The API ignores {@code is_departed} here. Use {@link #markAddressDeparted} after visiting the stop.
      *
      * @param routeId the route ID
      * @param routeDestinationId the route destination ID
@@ -551,6 +551,7 @@ public class RoutingManager extends Manager {
      * <p>The same request re-sequences stops (addresses with their {@code route_destination_id} and new
      * {@code sequence_no}), adds orders (addresses with an {@code order_id}) and changes the route parameters. To
      * only re-optimize the route, or only recompute its directions, send a route with just its ID.
+     * New stops go immediately after the start by default. The depot always stays first.
      *
      * @param route the route, with its ID and the fields to change
      * @param parameters the query flags; {@code null} sends none

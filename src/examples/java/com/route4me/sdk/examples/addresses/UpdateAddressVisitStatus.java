@@ -7,10 +7,10 @@ import com.route4me.sdk.services.routing.RoutingManager;
 import java.io.IOException;
 
 /**
- * Sets a stop's detected visited and/or departed flags with {@link RoutingManager#updateAddressAttribute}.
- * Set {@code ROUTE_ID} and {@code ROUTE_DESTINATION_ID} to a stop of a test route, and set one or both of
- * {@code ADDRESS_IS_VISITED} and {@code ADDRESS_IS_DEPARTED} to {@code true} or {@code false}. An unset flag is
- * omitted from the update; both flags can be sent together in one request.
+ * Sets the visited flag with {@link RoutingManager#updateAddressAttribute}. Set {@code ROUTE_ID} and
+ * {@code ROUTE_DESTINATION_ID} to a stop of a test route and {@code ADDRESS_IS_VISITED} to true or false.
+ * The address update ignores {@code is_departed}. To mark departure after a visit, use
+ * {@link RoutingManager#markAddressDeparted}.
  */
 public class UpdateAddressVisitStatus {
     public static void main(String[] args) {
@@ -27,48 +27,40 @@ public class UpdateAddressVisitStatus {
             System.err.println("ROUTE_DESTINATION_ID must be a positive number.");
             return;
         }
-        String visitedValue = System.getenv("ADDRESS_IS_VISITED");
-        String departedValue = System.getenv("ADDRESS_IS_DEPARTED");
-        if (visitedValue == null && departedValue == null) {
-            System.err.println("Set ADDRESS_IS_VISITED and/or ADDRESS_IS_DEPARTED to true or false.");
+        Boolean visited = readVisited(System.getenv("ADDRESS_IS_VISITED"));
+        if (visited == null) {
+            System.err.println("Set ADDRESS_IS_VISITED to true or false.");
             return;
         }
-        Address change = new Address();
-        if (visitedValue != null) {
-            Boolean visited = readFlag("ADDRESS_IS_VISITED", visitedValue);
-            if (visited == null) {
-                return;
-            }
-            change.setIsVisited(visited);
-        }
-        if (departedValue != null) {
-            Boolean departed = readFlag("ADDRESS_IS_DEPARTED", departedValue);
-            if (departed == null) {
-                return;
-            }
-            change.setIsDeparted(departed);
-        }
         try (RoutingManager manager = new RoutingManager(System.getenv("R4M_API_KEY"))) {
-            Address updated = manager.updateAddressAttribute(routeId.trim(), destinationId, change);
+            Address updated = update(manager, routeId.trim(), destinationId, visited);
             if (updated == null) {
                 System.out.println("The update response was empty.");
                 return;
             }
-            System.out.println("Visited: " + updated.getIsVisited() + ", departed: " + updated.getIsDeparted());
+            System.out.println("Visited: " + updated.getIsVisited());
         } catch (APIException | IOException e) {
             e.printStackTrace();
         }
     }
 
     /** Reads an explicit flag without interpreting a misspelled value as false. */
-    private static Boolean readFlag(String name, String value) {
+    static Boolean readVisited(String value) {
+        if (value == null) {
+            return null;
+        }
         if ("true".equalsIgnoreCase(value.trim())) {
             return Boolean.TRUE;
         }
         if ("false".equalsIgnoreCase(value.trim())) {
             return Boolean.FALSE;
         }
-        System.err.println("Set " + name + " to true or false.");
         return null;
+    }
+
+    static Address update(RoutingManager manager, String routeId, long id, boolean visited) throws APIException {
+        Address change = new Address();
+        change.setIsVisited(visited);
+        return manager.updateAddressAttribute(routeId, id, change);
     }
 }

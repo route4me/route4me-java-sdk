@@ -14,7 +14,8 @@ import java.util.Arrays;
  * Swaps the sequence numbers of two selected stops with
  * {@link RoutingManager#updateRoute(Route, RouteUpdateParameters)}, with reoptimization disabled. Set
  * {@code ROUTE_ID}, {@code ROUTE_DESTINATION_ID} and {@code ROUTE_DESTINATION_ID_2} to a route and two different
- * stops of that route in a test account. Other stops and fields are not included in the update.
+ * non-depot stops of that route in a test account. The API always keeps the depot first.
+ * Only the two selected stops and their new sequence numbers are sent.
  */
 public class ManuallyResequenceRoute {
     public static void main(String[] args) {
@@ -33,28 +34,33 @@ public class ManuallyResequenceRoute {
             return;
         }
         try (RoutingManager manager = new RoutingManager(System.getenv("R4M_API_KEY"))) {
-            Route current = manager.getRoute(new RoutesRequest().setId(routeId.trim()));
-            Address first = findStop(current, firstId);
-            Address second = findStop(current, secondId);
-            if (first == null || second == null || first.getSequenceNo() == null || second.getSequenceNo() == null) {
-                System.err.println("Both selected stops and their sequence numbers must be present in the route.");
-                return;
-            }
-            Address firstChange = new Address();
-            firstChange.setRouteDestinationId(firstId);
-            firstChange.setSequenceNo(second.getSequenceNo());
-            Address secondChange = new Address();
-            secondChange.setRouteDestinationId(secondId);
-            secondChange.setSequenceNo(first.getSequenceNo());
-            Route change = new Route();
-            change.setId(routeId.trim());
-            change.setAddresses(Arrays.asList(firstChange, secondChange));
-            Route updated = manager.updateRoute(change, new RouteUpdateParameters().setReoptimize(false));
-            System.out.println(updated == null ? "The update response was empty."
-                    : "Updated route: " + updated.getId());
+            System.out.println(swap(manager, routeId.trim(), firstId, secondId));
         } catch (APIException | IOException e) {
             e.printStackTrace();
         }
+    }
+
+    static String swap(RoutingManager manager, String routeId, Long firstId, Long secondId) throws APIException {
+        Route current = manager.getRoute(new RoutesRequest().setId(routeId));
+        Address first = findStop(current, firstId);
+        Address second = findStop(current, secondId);
+        if (first == null || second == null || first.getSequenceNo() == null || second.getSequenceNo() == null) {
+            return "Both selected stops and their sequence numbers must be present in the route.";
+        }
+        if (!Boolean.FALSE.equals(first.getDepot()) || !Boolean.FALSE.equals(second.getDepot())) {
+            return "Choose two non-depot stops. The route was not changed.";
+        }
+        Address firstChange = new Address();
+        firstChange.setRouteDestinationId(firstId);
+        firstChange.setSequenceNo(second.getSequenceNo());
+        Address secondChange = new Address();
+        secondChange.setRouteDestinationId(secondId);
+        secondChange.setSequenceNo(first.getSequenceNo());
+        Route change = new Route();
+        change.setId(routeId);
+        change.setAddresses(Arrays.asList(firstChange, secondChange));
+        Route updated = manager.updateRoute(change, new RouteUpdateParameters().setReoptimize(false));
+        return updated == null ? "The update response was empty." : "Updated route: " + updated.getId();
     }
 
     /** Finds a selected stop without relying on the order of the response addresses. */

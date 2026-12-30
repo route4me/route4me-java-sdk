@@ -9,16 +9,16 @@ import java.util.List;
 
 /**
  * Searches V4 routes with {@link RoutingManager#getRoutes(RoutesRequest)} and the {@code query} parameter. Set
- * {@code ROUTE_QUERY} to the text to search for. This example requests at most ten matching routes.
+ * {@code ROUTE_QUERY} to at least four characters. Shorter searches return HTTP 409.
+ * This example requests at most ten matching routes.
  */
 public class SearchRoutes {
     public static void main(String[] args) {
-        String query = System.getenv("ROUTE_QUERY");
-        if (query == null || query.trim().isEmpty()) {
-            System.err.println("Set ROUTE_QUERY to the text to search for in routes.");
+        RoutesRequest request = searchRequest(System.getenv("ROUTE_QUERY"));
+        if (request == null) {
+            System.err.println("Set ROUTE_QUERY to at least four characters.");
             return;
         }
-        RoutesRequest request = new RoutesRequest().setQuery(query.trim()).setLimit(10);
         try (RoutingManager manager = new RoutingManager(System.getenv("R4M_API_KEY"))) {
             List<Route> routes = manager.getRoutes(request);
             if (routes == null || routes.isEmpty()) {
@@ -31,5 +31,13 @@ public class SearchRoutes {
         } catch (APIException | IOException e) {
             e.printStackTrace();
         }
+    }
+
+    static RoutesRequest searchRequest(String value) {
+        String query = value == null ? "" : value.trim();
+        if (query.codePointCount(0, query.length()) < 4) {
+            return null;
+        }
+        return new RoutesRequest().setQuery(query).setLimit(10);
     }
 }
