@@ -469,9 +469,10 @@ public class VehiclesManagerV5 extends Manager {
 
     /**
      * Creates a vehicle profile: {@code POST https://wh.route4me.com/modules/api/v5.0/vehicle-profiles}, with the
-     * profile as the JSON body.
+     * profile as the JSON body. The API requires a name, height, width, length, weight and maximum weight per axle.
+     * It uses the account units for measurements without an explicit unit.
      *
-     * @param profile the profile; {@code name} is required
+     * @param profile the vehicle profile to create
      * @return the created profile
      * @throws IllegalArgumentException if {@code profile} or its name is {@code null} or empty; nothing is sent
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
