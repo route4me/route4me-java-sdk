@@ -13,7 +13,8 @@ final class VehicleOperationStatus {
     static String describe(VehiclesManagerV5 manager, AsyncJob job, int count) throws APIException {
         String jobId = job.getJobId();
         if (jobId == null || jobId.isEmpty()) {
-            if (count == 1 && job.getStatusCode() != 202) {
+            // A single vehicle is processed immediately even when the server returns 202.
+            if (count == 1) {
                 return "The API processed one vehicle immediately. There is no background job to check.";
             }
             return "No job ID was returned. Check the vehicle records before retrying.";

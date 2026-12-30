@@ -6,6 +6,7 @@ import com.route4me.sdk.testsupport.MockHttp;
 import org.junit.Rule;
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 public class VehicleOperationStatusTest {
@@ -14,13 +15,21 @@ public class VehicleOperationStatusTest {
 
     @Test
     public void reportsImmediateAndUnconfirmedResponsesWithoutPolling() throws Exception {
+        http.respondToAll(202, "[]");
         try (VehiclesManagerV5 manager = http.install(new VehiclesManagerV5(MockHttp.API_KEY))) {
-            AsyncJob immediate = new AsyncJob(200, null, null, null);
-            AsyncJob queued = new AsyncJob(202, null, null, null);
-            assertTrue(VehicleOperationStatus.describe(manager, immediate, 1).contains("immediately"));
-            assertTrue(VehicleOperationStatus.describe(manager, queued, 2).contains("No job ID"));
+            String[] one = {"VEH-1"};
+            String[] two = {"VEH-1", "VEH-2"};
+            AsyncJob deactivated = manager.deactivateVehicles(one);
+            AsyncJob deleted = manager.deleteVehicles(one);
+            AsyncJob restored = manager.restoreVehicles(one);
+            AsyncJob batch = manager.deleteVehicles(two);
+
+            assertTrue(VehicleOperationStatus.describe(manager, deactivated, one.length).contains("immediately"));
+            assertTrue(VehicleOperationStatus.describe(manager, deleted, one.length).contains("immediately"));
+            assertTrue(VehicleOperationStatus.describe(manager, restored, one.length).contains("immediately"));
+            assertTrue(VehicleOperationStatus.describe(manager, batch, two.length).contains("No job ID"));
         }
-        http.assertNoRequests();
+        assertEquals(4, http.requestCount());
     }
 
     @Test
