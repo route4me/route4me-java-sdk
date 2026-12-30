@@ -178,7 +178,11 @@ public class RoutingManager extends Manager {
      *
      * <p>Like {@link #updateOptimization}, this returns the optimization response, including all returned addresses,
      * so callers can inspect the optimization state as well as the updated destination.
-     * If the API refuses an address or order, it returns HTTP 409 and sets the optimization to state 5 (Error).
+     *
+     * <p>Verify that the destination ID belongs to this optimization before calling. For an unknown ID,
+     * the API adds a new stop if the address is complete and returns HTTP 409 if the address is missing.
+     * A refused address sets the optimization to state 5 (Error). The error response omits the state.
+     * Call {@link #getOptimization(OptimizationParameters)} again to read it.
      *
      * @param optimizationProblemId the nonblank optimization ID
      * @param routeDestinationId the positive ID of the destination in that optimization

@@ -307,15 +307,18 @@ public class RoutingManagerTest {
     @Test
     public void updateOptimizationDestinationPreservesConflictStatusAndErrors() {
         RoutingManager manager = manager();
-        http.respond(409, json("{'state':5,'errors':['Destination does not belong to this optimization']}"));
+        String conflict = json("{'errors':['Address: address not found'],'timestamp':1767052800}");
+        http.respond(409, conflict);
 
         APIException error = http.expectApiException(
                 () -> manager.updateOptimizationDestination("OPT-1", 5002L, new Address()));
 
         assertEquals(409, error.getStatusCode());
         assertEquals("PUT", error.getMethod());
-        assertEquals(Collections.singletonList("Destination does not belong to this optimization"), error.getErrors());
-        assertTrue(error.getResponseBody().contains("\"state\":5"));
+        assertEquals(Collections.singletonList("Address: address not found"), error.getErrors());
+        assertEquals(conflict, error.getResponseBody());
+        http.request().assertEndpoint("PUT", API, OPTIMIZATION_EP)
+                .assertJson("addresses[0].route_destination_id", 5002);
     }
 
     @Test
