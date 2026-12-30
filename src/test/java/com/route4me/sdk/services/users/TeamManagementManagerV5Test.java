@@ -1,5 +1,6 @@
 package com.route4me.sdk.services.users;
 
+import com.google.gson.JsonParser;
 import com.route4me.sdk.AsyncJob;
 import com.route4me.sdk.testsupport.MockHttp;
 import org.junit.Rule;
@@ -231,6 +232,174 @@ public class TeamManagementManagerV5Test {
         http.request().assertEndpoint("PATCH", HOST, USERS_EP + "/1002")
                 .assertJson("custom_data.driver_skills", "Forklift,Hazmat")
                 .assertJsonLacks("member_first_name", "OWNER_MEMBER_ID");
+    }
+
+    @Test
+    public void addSkillsToDriverPreservesOtherKeysExistingSkillsAndAssignments() throws Exception {
+        TeamManagementManagerV5 manager = manager();
+        http.respond(200, json("{'member_id':1002,'member_email':'driver@example.com','member_first_name':'Sam',"
+                + "'custom_data':{'shift':'am','zone':4,'gate':null,'driver_skills':'Liftgate,Hazmat'},"
+                + "'facility_ids':['FAC-1','FAC-2'],'vehicle_ids':['V1'],'optimization_profile_id':'OPT-1'}"));
+        http.respond(200, json("{'member_id':1002,'custom_data':{'driver_skills':'Liftgate,Hazmat,Forklift'},"
+                + "'facility_ids':['FAC-1','FAC-2'],'vehicle_ids':['V1'],'optimization_profile_id':'OPT-1'}"));
+        String expectedBody = json("{'member_email':'driver@example.com',"
+                + "'custom_data':{'shift':'am','zone':4,'gate':null,'driver_skills':'Liftgate,Hazmat,Forklift'},"
+                + "'facility_ids':['FAC-1','FAC-2'],'vehicle_ids':['V1'],'optimization_profile_id':'OPT-1'}");
+
+        TeamMember updated = manager.addSkillsToDriver(1002L, "driver@example.com",
+                new String[] {"hazmat", " Forklift ", "Forklift"});
+
+        assertEquals(2, http.requestCount());
+        http.request(0).assertEndpoint("GET", HOST, USERS_EP + "/1002").assertNoBody().assertApiKeyAsBearer();
+        assertEquals(JsonParser.parseString(expectedBody),
+                http.request(1).assertEndpoint("PATCH", HOST, USERS_EP + "/1002").assertApiKeyAsBearer().jsonBody());
+        assertEquals(Long.valueOf(1002), updated.getMemberId());
+        assertEquals("Liftgate,Hazmat,Forklift", updated.getCustomData().get("driver_skills"));
+        assertEquals(Arrays.asList("FAC-1", "FAC-2"), updated.getFacilityIds());
+        assertEquals(Collections.singletonList("V1"), updated.getVehicleIds());
+        assertEquals("OPT-1", updated.getOptimizationProfileId());
+    }
+
+    @Test
+    public void addSkillsKeepsFirstSpellingAndOrderAcrossExistingAndNewSkills() throws Exception {
+        TeamManagementManagerV5 manager = manager();
+        http.respond(200, json("{'member_email':'driver@example.com','vehicle_ids':[],'custom_data':{},"
+                + "'skills':['Towing','hazmat','Forklift','HAZMAT']}")).respondWithoutBody(204);
+
+        manager.addSkillsToDriver(1002L, new String[] {"Hazmat", "Rigging", "Liftgate", "RIGGING", "liftgate"});
+
+        http.request(1).assertEndpoint("PATCH", HOST, USERS_EP + "/1002")
+                .assertJson("custom_data.driver_skills", "Towing,hazmat,Forklift,Rigging,Liftgate");
+    }
+
+    @Test
+    public void addSkillsToDriverUsesTheLookupEmailAndPreservesEmptyAssignments() throws Exception {
+        TeamManagementManagerV5 manager = manager();
+        http.respond(200, json("{'member_email':'driver@example.com','custom_data':[],"
+                + "'facility_ids':[],'vehicle_ids':[],'optimization_profile_id':null}"));
+        http.respondWithoutBody(204);
+
+        assertNull(manager.addSkillsToDriver(1002L, new String[] {"Hazmat"}));
+        http.request(1).assertEndpoint("PATCH", HOST, USERS_EP + "/1002")
+                .assertJson("member_email", "driver@example.com").assertJson("custom_data.driver_skills", "Hazmat")
+                .assertJson("optimization_profile_id", null);
+        assertEquals(0, http.request(1).json().getAsJsonArray("facility_ids").size());
+        assertEquals(0, http.request(1).json().getAsJsonArray("vehicle_ids").size());
+    }
+
+    @Test
+    public void addSkillsUsesTheListWithoutSendingUnavailableFeatures() throws Exception {
+        TeamManagementManagerV5 manager = manager();
+        http.respond(200, json("{'member_email':'driver@example.com','vehicle_ids':['V1'],"
+                + "'skills':['Liftgate','Install'],'custom_data':{'driver_skills':'Stale','shift':'am'}}"));
+        http.respondWithoutBody(204);
+
+        manager.addSkillsToDriver(1002L, new String[] {"Install", "Hazmat"});
+
+        http.request(0).assertEndpoint("GET", HOST, USERS_EP + "/1002");
+        http.request(1).assertEndpoint("PATCH", HOST, USERS_EP + "/1002")
+                .assertJson("custom_data.driver_skills", "Liftgate,Install,Hazmat")
+                .assertJson("custom_data.shift", "am").assertJson("vehicle_ids[0]", "V1")
+                .assertJsonLacks("skills", "facility_ids", "optimization_profile_id");
+    }
+
+    @Test
+    public void addSkillsPreservesEachOptionalAssignmentOnlyWhenReturned() throws Exception {
+        TeamManagementManagerV5 manager = manager();
+        String base = "{'member_email':'driver@example.com','vehicle_ids':[],'custom_data':{'driver_skills':'Lift'},";
+        http.respond(200, json(base + "'facility_ids':['FAC-1']}")).respondWithoutBody(204);
+        http.respond(200, json(base + "'optimization_profile_id':null}")).respondWithoutBody(204);
+
+        manager.addSkillsToDriver(1002L, new String[] {"Hazmat"});
+        manager.addSkillsToDriver(1002L, new String[] {"Hazmat"});
+
+        http.request(1).assertJson("custom_data.driver_skills", "Lift,Hazmat")
+                .assertJson("facility_ids[0]", "FAC-1").assertJsonLacks("optimization_profile_id");
+        http.request(3).assertJson("optimization_profile_id", null).assertJsonLacks("facility_ids");
+    }
+
+    @Test
+    public void addSkillsRejectsACommaInAnExistingSkillBeforePatch() {
+        TeamManagementManagerV5 manager = manager();
+        http.respond(200, json("{'member_email':'driver@example.com','vehicle_ids':[],"
+                + "'custom_data':{'driver_skills':'Lift, heavy'},'skills':['Lift, heavy']}"));
+        http.expectApiException(
+                () -> manager.addSkillsToDriver(1002L, "driver@example.com", new String[] {"Install"}));
+        http.request().assertEndpoint("GET", HOST, USERS_EP + "/1002");
+    }
+
+    @Test
+    public void addSkillsNeverReplacesAnUnreadableSkillsListWithCommaSeparatedText() {
+        TeamManagementManagerV5 manager = manager();
+        String[] malformed = {"'text'", "{}", "[42]", "['  ']", "[null]", "[{}]", "[['Lift']]"};
+        for (String value : malformed) {
+            http.respond(200, json("{'member_email':'driver@example.com','vehicle_ids':[],"
+                    + "'custom_data':{'driver_skills':'Lift'},'skills':" + value + "}"));
+            http.expectApiException(() -> manager.addSkillsToDriver(1002L, new String[] {"Hazmat"}));
+            http.lastRequest().assertMethod("GET");
+        }
+        assertEquals(malformed.length, http.requestCount());
+    }
+
+    @Test
+    public void addSkillsDoesNotPatchIfTheLookupFailsOrOmitsAssignments() {
+        TeamManagementManagerV5 manager = manager();
+        http.respond(403, json("{'error':'Denied'}")).respond(200, MEMBER).respondWithoutBody(204);
+        http.respond(200, json("{'member_email':'driver@example.com','vehicle_ids':[]}"));
+        for (int i = 0; i < 4; i++) {
+            http.expectApiException(() -> manager.addSkillsToDriver(1002L, new String[] {"Hazmat"}));
+            http.request(i).assertEndpoint("GET", HOST, USERS_EP + "/1002");
+        }
+        assertEquals(4, http.requestCount());
+    }
+
+    @Test
+    public void addSkillsDoesNotOverwriteAChangedEmailOrUnrecognizedSkills() {
+        TeamManagementManagerV5 manager = manager();
+        String assignments = "'facility_ids':[],'vehicle_ids':[],'optimization_profile_id':null";
+        http.respond(200, json("{'member_email':'changed@example.com','custom_data':{}," + assignments + "}"));
+        http.respond(200, json("{'member_email':'driver@example.com','custom_data':{'driver_skills':['Liftgate']},"
+                + assignments + "}"));
+        String[] skills = {"Hazmat"};
+        http.expectApiException(() -> manager.addSkillsToDriver(1002L, "driver@example.com", skills));
+        http.expectApiException(() -> manager.addSkillsToDriver(1002L, skills));
+        assertEquals(2, http.requestCount());
+        http.request(0).assertMethod("GET");
+        http.request(1).assertMethod("GET");
+    }
+
+    @Test
+    public void updateTeamMemberCanSendAllAssignments() throws Exception {
+        TeamManagementManagerV5 manager = manager();
+        TeamMemberRequest request = member();
+        request.setFacilityIds(Arrays.asList("FAC-1", "FAC-2"));
+        request.setVehicleIds(Collections.singletonList("V1"));
+        request.setOptimizationProfileId("OPT-1");
+        http.respond(200, MEMBER);
+        manager.updateTeamMember(1002L, request);
+        http.request().assertJson("facility_ids[1]", "FAC-2").assertJson("vehicle_ids[0]", "V1")
+                .assertJson("optimization_profile_id", "OPT-1");
+    }
+
+    @Test
+    public void addSkillsToDriverRequiresEmailAndNamedSkillsBeforeSending() {
+        TeamManagementManagerV5 manager = manager();
+        String email = "driver@example.com";
+        String[] skills = {"Hazmat"};
+
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addSkillsToDriver(1002L, null, skills));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addSkillsToDriver(1002L, "", skills));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addSkillsToDriver(1002L, email, null));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.addSkillsToDriver(1002L, email, new String[0]));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.addSkillsToDriver(1002L, email, new String[] {"Hazmat", null}));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.addSkillsToDriver(1002L, email, new String[] {""}));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.addSkillsToDriver(1002L, email, new String[] {"  "}));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.addSkillsToDriver(1002L, new String[] {"Hazmat,Forklift"}));
+        http.assertNoRequests();
     }
 
     @Test
