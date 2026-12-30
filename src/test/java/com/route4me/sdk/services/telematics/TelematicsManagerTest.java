@@ -177,6 +177,123 @@ public class TelematicsManagerTest {
     // ------------------------------------------------------------------ V5 connections
 
     @Test
+    public void getTelematicsConnectionsV5ReadsAnEmptyArray() throws Exception {
+        TelematicsManager manager = manager();
+        http.respond(200, "[]");
+
+        TelematicsConnectionV5[] connections = manager.getTelematicsConnectionsV5();
+
+        assertEquals(0, connections.length);
+        assertTrue(http.request().assertEndpoint("GET", WH, "/modules/api/v5.0/telematics/connections")
+                .assertApiKeyAsBearer().assertNoBody().getQueryParameters().isEmpty());
+    }
+
+    @Test
+    public void getTelematicsConnectionsV5ReadsEnabledConnectionsWithoutPagination() throws Exception {
+        TelematicsManager manager = manager();
+        String connectionToken = "example token+/=";
+        http.respond(200, json("[{'id':9007199254740993,'user_id':4294967297,'root_member_id':4294967298,"
+                + "'vendor_id':4294967299,'name':'North depot','connection_token':'example token+/=',"
+                + "'is_enabled':true,'enable_vehicles_sync':true,'enable_addresses_sync':false,"
+                + "'synced_addresses_count':5,'connection_status':false,'connection_message':'Check credentials',"
+                + "'connection_state':4,'connection_state_label':'deactivated_credentials',"
+                + "'metadata':{'asset_id':9007199254740993},'created_at':'2026-01-01T00:00:00Z',"
+                + "'sync_entities':[{'id':'vehicles','alias':'fleet','title':'Vehicles','default_value':true,"
+                + "'total_items':4,'synced_items':3,'last_sync_timestamp':'2026-02-01T00:00:00Z',"
+                + "'created_timestamp':'2026-01-02T00:00:00Z'}]},"
+                + "{'id':42,'is_enabled':true,'root_member_id':null}]"));
+
+        TelematicsConnectionV5[] connections = manager.getTelematicsConnectionsV5();
+
+        assertTrue(http.request().assertEndpoint("GET", WH, "/modules/api/v5.0/telematics/connections")
+                .assertApiKeyAsBearer().assertNoBody().getQueryParameters().isEmpty());
+        assertEquals(2, connections.length);
+        TelematicsConnectionV5 first = connections[0];
+        assertEquals(Long.valueOf(9007199254740993L), first.getId());
+        assertEquals(Long.valueOf(4294967297L), first.getUserId());
+        assertEquals(Long.valueOf(4294967298L), first.getRootMemberId());
+        assertEquals(Long.valueOf(4294967299L), first.getVendorId());
+        assertEquals("North depot", first.getName());
+        assertEquals(connectionToken, first.getConnectionToken());
+        assertEquals(Boolean.TRUE, first.getIsEnabled());
+        assertEquals(Boolean.TRUE, first.getEnableVehiclesSync());
+        assertEquals(Boolean.FALSE, first.getEnableAddressesSync());
+        assertEquals(Integer.valueOf(5), first.getSyncedAddressesCount());
+        assertEquals(Boolean.FALSE, first.getConnectionStatus());
+        assertEquals("Check credentials", first.getConnectionMessage());
+        assertEquals(Integer.valueOf(4), first.getConnectionState());
+        assertEquals("deactivated_credentials", first.getConnectionStateLabel());
+        assertEquals(Long.valueOf(9007199254740993L), first.getMetadata().get("asset_id"));
+        assertEquals("2026-01-01T00:00:00Z", first.getCreatedAt());
+        TelematicsConnectionV5.SyncEntity entity = first.getSyncEntities().get(0);
+        assertEquals("vehicles", entity.getId());
+        assertEquals("fleet", entity.getAlias());
+        assertEquals("Vehicles", entity.getTitle());
+        assertEquals(Boolean.TRUE, entity.getDefaultValue());
+        assertEquals(Integer.valueOf(4), entity.getTotalItems());
+        assertEquals(Integer.valueOf(3), entity.getSyncedItems());
+        assertEquals("2026-02-01T00:00:00Z", entity.getLastSyncTimestamp());
+        assertEquals("2026-01-02T00:00:00Z", entity.getCreatedTimestamp());
+        assertNull(connections[1].getRootMemberId());
+        assertNull(connections[1].getConnectionStatus());
+    }
+
+    @Test
+    public void getTelematicsConnectionsV5PreservesNullAndNumericActiveStates() throws Exception {
+        TelematicsManager manager = manager();
+        http.respond(200, json("[{'connection_state':null,'connection_state_label':'active'},"
+                + "{'connection_state':1,'connection_state_label':'active'}]"));
+
+        TelematicsConnectionV5[] connections = manager.getTelematicsConnectionsV5();
+
+        assertNull(connections[0].getConnectionState());
+        assertEquals("active", connections[0].getConnectionStateLabel());
+        assertEquals(Integer.valueOf(1), connections[1].getConnectionState());
+        assertEquals("active", connections[1].getConnectionStateLabel());
+    }
+
+    @Test
+    public void getTelematicsConnectionV5RequestsOneObjectByToken() throws Exception {
+        TelematicsManager manager = manager();
+        String connectionToken = "example token+/=";
+        http.respond(200, json("{'id':42,'connection_token':'example token+/=',"
+                + "'connection_state':2,'connection_state_label':'degraded'}"));
+
+        TelematicsConnectionV5 connection = manager.getTelematicsConnectionV5(connectionToken);
+
+        http.request().assertEndpoint("GET", WH, "/modules/api/v5.0/telematics/connections")
+                .assertApiKeyAsBearer().assertNoBody().assertQuery("connection_token", connectionToken)
+                .assertNoQuery("page").assertNoQuery("per_page").assertNoQuery("api_token");
+        assertEquals(Long.valueOf(42), connection.getId());
+        assertEquals(connectionToken, connection.getConnectionToken());
+        assertEquals(Integer.valueOf(2), connection.getConnectionState());
+        assertEquals("degraded", connection.getConnectionStateLabel());
+    }
+
+    @Test
+    public void getTelematicsConnectionV5ReportsUnknownTokensWithoutDisclosingThem() {
+        TelematicsManager manager = manager();
+        String token = "UNKNOWN-CONNECTION-42";
+        http.respond(404, json("{'message':'Not found'}"));
+
+        APIException error = http.expectApiException(() -> manager.getTelematicsConnectionV5(token));
+
+        assertEquals(404, error.getStatusCode());
+        assertFalse(error.getMessage().contains(token));
+        assertFalse(error.getUrl().contains(token));
+    }
+
+    @Test
+    public void getTelematicsConnectionV5RejectsMissingTokensBeforeSending() {
+        TelematicsManager manager = manager();
+
+        http.expectThrows(IllegalArgumentException.class, () -> manager.getTelematicsConnectionV5(null));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.getTelematicsConnectionV5(""));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.getTelematicsConnectionV5("   "));
+        http.assertNoRequests();
+    }
+
+    @Test
     public void createTelematicsConnectionV5SendsTheVendorKeyAsVendorApiKey() throws Exception {
         TelematicsManager manager = manager();
         http.respond(200, json("{'id':7,'name':'Example connection','vendor_id':55,'connection_token':'CONNECTION-1',"

@@ -24,7 +24,7 @@ import org.apache.http.message.BasicNameValuePair;
 
 /**
  * Manages telematics integrations: the member registration and the vendor connections through the V4 API
- * ({@code https://api.route4me.com/api.v4/telematics}), and the vendor catalog and the creation and update of
+ * ({@code https://api.route4me.com/api.v4/telematics}), and the vendor catalog and the listing, creation and update of
  * connections through the V5 API ({@code https://wh.route4me.com/modules/api/v5.0/telematics}).
  * The methods of the retired {@code telematics.route4me.com} host are deprecated: they throw an
  * {@link APIException} without sending a request, since the API key goes only to {@code api.route4me.com} and
@@ -50,7 +50,7 @@ public class TelematicsManager extends Manager {
     public static final String TELEMATICS_VENDORS_V5 = "/modules/api/v5.0/telematics/vendors";
     /** The vendor catalog on the V5 API. */
     public static final String TELEMATICS_VENDORS_ALL_V5 = "/modules/api/v5.0/telematics/vendors/all";
-    /** The telematics connections on the V5 API: {@code POST}, and {@code PUT ...?connection_token=...}. */
+    /** The collection of telematics connections on the V5 API. */
     public static final String TELEMATICS_CONNECTIONS_V5 = "/modules/api/v5.0/telematics/connections";
 
     /**
@@ -118,6 +118,37 @@ public class TelematicsManager extends Manager {
         builder.setParameter("api_token", apiToken);
         return makeRequest(RequestMethod.GET, builder, "", new TypeToken<ArrayList<TelematicsConnection>>() {
         }.getType());
+    }
+
+    /**
+     * Lists all enabled telematics connections for the authenticated member with
+     * {@code GET /modules/api/v5.0/telematics/connections}. The list is not paginated.
+     * Use {@link #getTelematicsConnectionV5(String)} to look up a single connection by token.
+     *
+     * @return the enabled connections
+     * @throws APIException if the request fails or the response cannot be parsed
+     */
+    public TelematicsConnectionV5[] getTelematicsConnectionsV5() throws APIException {
+        URIBuilder builder = v5Builder(TELEMATICS_CONNECTIONS_V5);
+        return makeRequest(RequestMethod.GET, builder, "", TelematicsConnectionV5[].class);
+    }
+
+    /**
+     * Gets a single telematics connection with
+     * {@code GET /modules/api/v5.0/telematics/connections?connection_token=...}.
+     *
+     * @param connectionToken the token of the connection to retrieve
+     * @return the matching connection
+     * @throws IllegalArgumentException if the token is null or blank
+     * @throws APIException if the token is unknown (HTTP 404), the request fails or the response cannot be parsed
+     */
+    public TelematicsConnectionV5 getTelematicsConnectionV5(String connectionToken) throws APIException {
+        if (connectionToken == null || connectionToken.trim().isEmpty()) {
+            throw new IllegalArgumentException("The connection token is required");
+        }
+        URIBuilder builder = v5Builder(TELEMATICS_CONNECTIONS_V5);
+        builder.setParameter("connection_token", connectionToken);
+        return makeRequest(RequestMethod.GET, builder, "", TelematicsConnectionV5.class);
     }
 
     /**
