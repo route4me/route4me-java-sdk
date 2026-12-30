@@ -1,6 +1,7 @@
 package com.route4me.sdk.examples.teamfiles;
 
 import com.route4me.sdk.exception.APIException;
+import com.route4me.sdk.services.teamfiles.TeamFile;
 import com.route4me.sdk.services.teamfiles.TeamFilesManager;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -9,8 +10,8 @@ import java.nio.file.Paths;
 
 /**
  * Uploads a file to team storage with {@link TeamFilesManager#uploadTeamFile}. Pass the file path as the only
- * argument, set {@code R4M_API_KEY} to a test account's key, and optionally set {@code TEAM_FILE_TAGS} to the tags
- * string to send unchanged. The file is read into memory and uploaded in one request.
+ * argument, set {@code R4M_API_KEY} to a test account's key, and optionally set {@code TEAM_FILE_TAGS} to a
+ * comma-separated list such as {@code north,fragile}. The file is read into memory and uploaded in one request.
  */
 public class UploadTeamFile {
     public static void main(String[] args) {
@@ -23,11 +24,21 @@ public class UploadTeamFile {
             System.err.println("The upload path must name a readable file.");
             return;
         }
-        try (TeamFilesManager manager = new TeamFilesManager(System.getenv("R4M_API_KEY"))) {
+        String apiKey = System.getenv("R4M_API_KEY");
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            System.err.println("Set R4M_API_KEY to your Route4Me API key.");
+            return;
+        }
+        try (TeamFilesManager manager = new TeamFilesManager(apiKey)) {
             byte[] content = Files.readAllBytes(file);
-            String result = manager.uploadTeamFile(file.getFileName().toString(), content,
+            TeamFile result = manager.uploadTeamFile(file.getFileName().toString(), content,
                     System.getenv("TEAM_FILE_TAGS"));
-            System.out.println(result == null ? "The upload response was empty." : result);
+            if (result == null) {
+                System.err.println("The upload response was empty.");
+                return;
+            }
+            System.out.println("File " + result.getId() + " (" + result.getName() + ")");
+            System.out.println("Processing finished: " + result.getIsFinished());
         } catch (APIException | IOException e) {
             e.printStackTrace();
         }
