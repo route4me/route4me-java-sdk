@@ -118,13 +118,35 @@ public class NotesManagerV5Test {
         request.setNoteCustomTypeValues(Arrays.asList("Closed", "Moved"));
 
         NoteCustomTypeCollection types = manager.getNoteCustomTypes();
-        manager.createNoteCustomType(request);
+        NoteCustomTypeCollection created = manager.createNoteCustomType(request);
+        assertEquals(types.getData(), created.getData());
 
         http.request(0).assertEndpoint("GET", HOST, NOTES_EP + "/custom-types");
         http.request(1).assertEndpoint("POST", HOST, NOTES_EP + "/custom-types")
                 .assertJson("note_custom_type", "Reason")
                 .assertJson("note_custom_type_values[1]", "Moved");
         assertEquals("Moved", types.getData().get(0).getNoteCustomTypeValues().get(1));
+    }
+
+    @Test
+    public void createNoteCustomTypeReadsOneObjectAndRejectsInvalidData() throws Exception {
+        NotesManagerV5 manager = manager();
+        http.respond(201, json("{'data':{'note_custom_type_id':3,'note_custom_type':'Reason',"
+                + "'note_custom_type_values':['Closed','Moved']}}"));
+        http.respond(200, json("{'data':'unexpected'}"));
+        NoteCustomTypeStoreRequest request = new NoteCustomTypeStoreRequest();
+        request.setNoteCustomType("Reason");
+        request.setNoteCustomTypeValues(Arrays.asList("Closed", "Moved"));
+
+        NoteCustomTypeCollection result = manager.createNoteCustomType(request);
+
+        http.request().assertEndpoint("POST", HOST, NOTES_EP + "/custom-types").assertApiKeyAsBearer();
+        assertEquals(1, result.getData().size());
+        NoteCustomType type = result.getData().get(0);
+        assertEquals(Integer.valueOf(3), type.getNoteCustomTypeId());
+        assertEquals("Reason", type.getNoteCustomType());
+        assertEquals(Arrays.asList("Closed", "Moved"), type.getNoteCustomTypeValues());
+        http.expectApiException(() -> manager.createNoteCustomType(request));
     }
 
     @Test

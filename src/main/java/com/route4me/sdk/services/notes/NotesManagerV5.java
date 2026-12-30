@@ -160,7 +160,7 @@ public class NotesManagerV5 extends Manager {
      *
      * @param request the type and its values; the spec requires {@code note_custom_type} and
      *     {@code note_custom_type_values}
-     * @return the custom note types
+     * @return the created note type in a collection, also accepting older list replies
      * @throws IllegalArgumentException if {@code request} is {@code null} or has no type or no values
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
      */
