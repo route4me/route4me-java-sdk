@@ -1,5 +1,6 @@
 package com.route4me.sdk.services.routedestinations;
 
+import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.testsupport.MockHttp;
 import org.junit.Rule;
 import org.junit.Test;
@@ -42,6 +43,41 @@ public class RouteDestinationsManagerTest {
         GetDestinationsRequest request = new GetDestinationsRequest();
         request.setFilters(filters);
         return request;
+    }
+
+    @Test
+    public void deleteDestinationUsesTheOriginalEndpointAndReadsTheDeletionResult() throws Exception {
+        RouteDestinationsManager manager = manager();
+        http.respond(200, json("{'deleted':true,'route_destination_id':3000000002,"
+                + "'destination_uuid':'C0FFEE0000000000000000000000000A'}"));
+
+        DeleteDestinationResponse result = manager.deleteDestination(LARGE_ID);
+
+        http.request().assertEndpoint("DELETE", HOST, "/modules/api/v5.0/destinations/original/")
+                .assertApiKeyAsBearer().assertQuery("route_destination_id", "3000000002").assertNoBody();
+        assertEquals(1, http.request().getQueryParameters().size());
+        assertEquals(Boolean.TRUE, result.getDeleted());
+        assertEquals(Long.valueOf(LARGE_ID), result.getRouteDestinationId());
+        assertEquals("C0FFEE0000000000000000000000000A", result.getDestinationUuid());
+    }
+
+    @Test
+    public void deleteDestinationRejectsInvalidIdsBeforeSending() {
+        RouteDestinationsManager manager = manager();
+        http.expectThrows(IllegalArgumentException.class, () -> manager.deleteDestination(0));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.deleteDestination(-1));
+        http.assertNoRequests();
+    }
+
+    @Test
+    public void deleteDestinationPropagatesTheApiError() {
+        RouteDestinationsManager manager = manager();
+        http.respond(404, json("{'error':'Unknown destination'}"));
+        APIException error = http.expectApiException(() -> manager.deleteDestination(LARGE_ID));
+        assertEquals(404, error.getStatusCode());
+        assertEquals("DELETE", error.getMethod());
+        assertEquals(Collections.singletonList("Unknown destination"), error.getErrors());
+        http.request().assertEndpoint("DELETE", HOST, "/modules/api/v5.0/destinations/original/");
     }
 
     @Test
