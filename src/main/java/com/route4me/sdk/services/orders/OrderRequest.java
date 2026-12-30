@@ -47,7 +47,7 @@ public class OrderRequest {
     @SerializedName("query")
     @QueryParameter("query")
     private String query;
-    /** Use it for get specific fields. String / coma separated ({@code fields}). */
+    /** Comma-separated field names to return, for example {@code order_id,address_alias} ({@code fields}). */
     @SerializedName("fields")
     @QueryParameter("fields")
     private String fields;

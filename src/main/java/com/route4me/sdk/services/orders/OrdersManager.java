@@ -1,6 +1,8 @@
 package com.route4me.sdk.services.orders;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.annotations.SerializedName;
 import com.google.gson.reflect.TypeToken;
@@ -9,6 +11,8 @@ import com.route4me.sdk.RequestMethod;
 import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.responses.StatusResponse;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.AccessLevel;
 import lombok.Data;
 import lombok.Getter;
@@ -74,6 +78,10 @@ public class OrdersManager extends Manager {
      * which is how the API takes a filter. A {@code null} request sends a plain {@code GET} and lists the orders the
      * API returns by default, as in 1.16.1.
      *
+     * <p>For a {@code GET} with {@code fields}, the API can return each order as an array of values.
+     * The response's field names determine the column order. If they are absent, the requested field order
+     * is used. Only the returned fields represented by {@link Order} are populated.
+     *
      * @param request the search parameters, or {@code null} for no parameters
      * @return the matching orders
      * @throws APIException if the request fails
@@ -81,8 +89,82 @@ public class OrdersManager extends Manager {
     public List<Order> getOrders(OrderRequest request) throws APIException {
         URIBuilder builder = Manager.defaultBuilder(ORDERS_EP);
         RequestMethod method = request != null && request.getFilter() != null ? RequestMethod.POST : RequestMethod.GET;
-        GetOrdersResponse response = this.makeJSONRequest(method, builder, request, GetOrdersResponse.class);
+        String fields = request == null ? null : request.getFields();
+        GetOrdersResponse response;
+        if (method == RequestMethod.GET && fields != null && !fields.trim().isEmpty()) {
+            JsonElement reply = this.makeJSONRequest(method, builder, request, JsonElement.class);
+            response = readSelectedOrders(reply, fields);
+        } else {
+            response = this.makeJSONRequest(method, builder, request, GetOrdersResponse.class);
+        }
         return response == null ? null : response.getResults();
+    }
+
+    /** Expand only positional rows, preserving object responses and the SDK's normal Order field adapters. */
+    private GetOrdersResponse readSelectedOrders(JsonElement reply, String requestedFields) throws APIException {
+        if (reply == null || reply.isJsonNull()) {
+            return null;
+        }
+        try {
+            JsonObject page = reply.getAsJsonObject();
+            JsonElement results = page.get("results");
+            if (results != null && results.isJsonArray()) {
+                expandOrderRows(results.getAsJsonArray(), page.get("fields"), requestedFields);
+            }
+            return this.gson.fromJson(page, GetOrdersResponse.class);
+        } catch (JsonParseException | IllegalStateException | NumberFormatException ex) {
+            throw new APIException("Could not read the selected order fields", ex);
+        }
+    }
+
+    private static void expandOrderRows(JsonArray rows, JsonElement header, String requestedFields)
+            throws APIException {
+        String[] names = null;
+        for (int i = 0; i < rows.size(); i++) {
+            if (!rows.get(i).isJsonArray()) {
+                continue;
+            }
+            if (names == null) {
+                names = orderFieldNames(header, requestedFields);
+            }
+            JsonArray values = rows.get(i).getAsJsonArray();
+            if (values.size() != names.length) {
+                throw new APIException("Order row length does not match the number of fields");
+            }
+            JsonObject order = new JsonObject();
+            for (int column = 0; column < names.length; column++) {
+                order.add(names[column], values.get(column));
+            }
+            rows.set(i, order);
+        }
+    }
+
+    private static String[] orderFieldNames(JsonElement header, String requestedFields) throws APIException {
+        String[] names;
+        if (header == null || header.isJsonNull()) {
+            names = requestedFields.split(",", -1);
+        } else {
+            if (!header.isJsonArray() || header.getAsJsonArray().size() == 0) {
+                throw new APIException("Expected a list of order field names");
+            }
+            JsonArray fields = header.getAsJsonArray();
+            names = new String[fields.size()];
+            for (int i = 0; i < fields.size(); i++) {
+                JsonElement name = fields.get(i);
+                if (!name.isJsonPrimitive() || !name.getAsJsonPrimitive().isString()) {
+                    throw new APIException("Expected an order field name");
+                }
+                names[i] = name.getAsString();
+            }
+        }
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < names.length; i++) {
+            names[i] = names[i].trim();
+            if (names[i].isEmpty() || !seen.add(names[i])) {
+                throw new APIException("Order field names must be nonempty and unique");
+            }
+        }
+        return names;
     }
 
     /**
