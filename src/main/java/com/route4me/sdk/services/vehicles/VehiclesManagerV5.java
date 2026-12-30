@@ -320,9 +320,12 @@ public class VehiclesManagerV5 extends Manager {
     }
 
     /**
-     * Deactivates vehicles, as an asynchronous job: {@code POST
+     * Deactivates pending telematics imports only: {@code POST
      * https://wh.route4me.com/modules/api/v5.0/vehicles/bulk/deactivate}, with {@code {"vehicle_ids": [...]}} as the
      * JSON body.
+     *
+     * <p>A single ID is processed immediately without a job ID. Batches can run asynchronously.
+     * Use {@link #deleteVehicles} for active vehicles. A batch can be accepted without changing active vehicles.
      *
      * @param vehicleIds the vehicle IDs; required
      * @return the accepted job: its ID, status URL and reply body
@@ -334,9 +337,11 @@ public class VehiclesManagerV5 extends Manager {
     }
 
     /**
-     * Deletes vehicles, as an asynchronous job: {@code POST
+     * Deletes vehicles: {@code POST
      * https://wh.route4me.com/modules/api/v5.0/vehicles/bulk/delete}, with {@code {"vehicle_ids": [...]}} as the JSON
      * body.
+     *
+     * <p>A single ID is processed immediately without a job ID. Batches can run asynchronously.
      *
      * @param vehicleIds the vehicle IDs; required
      * @return the accepted job: its ID, status URL and reply body
@@ -348,9 +353,12 @@ public class VehiclesManagerV5 extends Manager {
     }
 
     /**
-     * Restores deleted vehicles, as an asynchronous job: {@code POST
+     * Restores deleted vehicles: {@code POST
      * https://wh.route4me.com/modules/api/v5.0/vehicles/bulk/restore}, with {@code {"vehicle_ids": [...]}} as the
      * JSON body.
+     *
+     * <p>A single ID is processed immediately without a job ID. Batches can run asynchronously.
+     * Restoring leaves labels, linked assets and driver assignments unset.
      *
      * @param vehicleIds the vehicle IDs; required
      * @return the accepted job: its ID, status URL and reply body

@@ -3,16 +3,14 @@ package com.route4me.sdk.examples.vehicles;
 import com.route4me.sdk.AsyncJob;
 import com.route4me.sdk.examples.utils.ExampleInput;
 import com.route4me.sdk.exception.APIException;
-import com.route4me.sdk.services.vehicles.VehicleJobResponse;
 import com.route4me.sdk.services.vehicles.VehiclesManagerV5;
 import java.io.IOException;
 import java.util.List;
 
 /**
- * Deletes vehicles in one asynchronous job with {@link VehiclesManagerV5#deleteVehicles}, then reads the job
- * status once with {@link VehiclesManagerV5#getVehicleJobStatus}. Arguments: the vehicle IDs; without them, the
- * example reads the comma-separated IDs in {@code VEHICLE_IDS}. Use vehicles of a test account: the example
- * deletes them. A submitted job may still be processing when this example finishes.
+ * Deletes selected vehicles with {@link VehiclesManagerV5#deleteVehicles}.
+ * Pass test vehicle IDs as arguments or in {@code VEHICLE_IDS}, separated by commas.
+ * A single ID is processed immediately. For a batch, the example checks the job status once.
  */
 public class DeleteVehiclesV5 {
     public static void main(String[] args) {
@@ -23,25 +21,14 @@ public class DeleteVehiclesV5 {
         }
         if (ids.isEmpty()) {
             System.err.println("Pass vehicle IDs as arguments or set VEHICLE_IDS to the comma-separated IDs of"
-                    + " vehicles of a test account; this example deletes them.");
+                    + " vehicles of a test account. This example deletes them.");
             return;
         }
         String apiKey = System.getenv("R4M_API_KEY");
         try (VehiclesManagerV5 manager = new VehiclesManagerV5(apiKey)) {
             AsyncJob job = manager.deleteVehicles(ids.toArray(new String[0]));
             System.out.println("Deletion response: HTTP " + job.getStatusCode());
-            String jobId = job.getJobId();
-            if (jobId == null || jobId.isEmpty()) {
-                System.out.println("The response did not include a job ID.");
-                return;
-            }
-            System.out.println("Job ID: " + jobId);
-            VehicleJobResponse status = manager.getVehicleJobStatus(jobId);
-            if (status == null) {
-                System.out.println("The job status response was empty.");
-                return;
-            }
-            System.out.println("Job status: " + status.getStatus());
+            System.out.println(VehicleOperationStatus.describe(manager, job, ids.size()));
         } catch (APIException | IOException e) {
             e.printStackTrace();
         }

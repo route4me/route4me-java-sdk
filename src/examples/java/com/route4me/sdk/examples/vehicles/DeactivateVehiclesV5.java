@@ -3,16 +3,16 @@ package com.route4me.sdk.examples.vehicles;
 import com.route4me.sdk.AsyncJob;
 import com.route4me.sdk.examples.utils.ExampleInput;
 import com.route4me.sdk.exception.APIException;
-import com.route4me.sdk.services.vehicles.VehicleJobResponse;
 import com.route4me.sdk.services.vehicles.VehiclesManagerV5;
 import java.io.IOException;
 import java.util.List;
 
 /**
- * Deactivates vehicles in one asynchronous job with {@link VehiclesManagerV5#deactivateVehicles}, then reads the
- * job status once with {@link VehiclesManagerV5#getVehicleJobStatus}. Arguments: the vehicle IDs; without them,
- * the example reads the comma-separated IDs in {@code VEHICLE_IDS}. Use vehicles of a test account: the example
- * deactivates them. A submitted job may still be processing when this example finishes.
+ * Deactivates only pending telematics imports that have never been activated.
+ * Use {@link VehiclesManagerV5#deleteVehicles} for active vehicles. A single active ID returns 404.
+ * A batch of active IDs can return 202 without changing any vehicles.
+ * Pass test vehicle IDs as arguments or in {@code VEHICLE_IDS}, separated by commas.
+ * A single ID is processed immediately. For a batch, the example checks the job status once.
  */
 public class DeactivateVehiclesV5 {
     public static void main(String[] args) {
@@ -23,25 +23,15 @@ public class DeactivateVehiclesV5 {
         }
         if (ids.isEmpty()) {
             System.err.println("Pass vehicle IDs as arguments or set VEHICLE_IDS to the comma-separated IDs of"
-                    + " vehicles of a test account; this example deactivates them.");
+                    + " vehicles of a test account. This example deactivates them.");
             return;
         }
+        System.out.println("Pending telematics imports only. For active vehicles use deleteVehicles.");
         String apiKey = System.getenv("R4M_API_KEY");
         try (VehiclesManagerV5 manager = new VehiclesManagerV5(apiKey)) {
             AsyncJob job = manager.deactivateVehicles(ids.toArray(new String[0]));
             System.out.println("Deactivation response: HTTP " + job.getStatusCode());
-            String jobId = job.getJobId();
-            if (jobId == null || jobId.isEmpty()) {
-                System.out.println("The response did not include a job ID.");
-                return;
-            }
-            System.out.println("Job ID: " + jobId);
-            VehicleJobResponse status = manager.getVehicleJobStatus(jobId);
-            if (status == null) {
-                System.out.println("The job status response was empty.");
-                return;
-            }
-            System.out.println("Job status: " + status.getStatus());
+            System.out.println(VehicleOperationStatus.describe(manager, job, ids.size()));
         } catch (APIException | IOException e) {
             e.printStackTrace();
         }
