@@ -58,6 +58,10 @@ public class RouteDestinationsManager extends Manager {
      * Deletes one route destination with {@code DELETE /modules/api/v5.0/destinations/original/}.
      * The destination ID goes in the {@code route_destination_id} query parameter.
      *
+     * <p>Check {@code getDeleted()} on the result to confirm deletion. For an unknown or inaccessible stop,
+     * the API returns HTTP 200 with {@code deleted} set to {@code false} and this method throws no exception.
+     * A locked route returns HTTP 403 and a depot returns HTTP 409. Both cause an {@link APIException}.
+     *
      * @param routeDestinationId the positive ID of the stop to remove
      * @return the deletion result, or {@code null} for an empty response
      * @throws IllegalArgumentException if the ID is zero or negative

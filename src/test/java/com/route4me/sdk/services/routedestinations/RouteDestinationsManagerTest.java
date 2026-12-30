@@ -70,14 +70,38 @@ public class RouteDestinationsManagerTest {
     }
 
     @Test
-    public void deleteDestinationPropagatesTheApiError() {
+    public void deleteDestinationReportsFalseForAnUnknownOrInaccessibleStop() throws Exception {
         RouteDestinationsManager manager = manager();
-        http.respond(404, json("{'error':'Unknown destination'}"));
+        http.respond(200, json("{'deleted':false,'route_destination_id':3000000002,"
+                + "'destination_uuid':'C0FFEE0000000000000000000000000A'}"));
+
+        DeleteDestinationResponse result = manager.deleteDestination(LARGE_ID);
+
+        assertEquals(Boolean.FALSE, result.getDeleted());
+        assertEquals(Long.valueOf(LARGE_ID), result.getRouteDestinationId());
+        http.request().assertMethod("DELETE").assertQuery("route_destination_id", "3000000002");
+    }
+
+    @Test
+    public void deleteDestinationPropagatesForbiddenForALockedRoute() {
+        RouteDestinationsManager manager = manager();
+        http.respond(403, json("{'status':false,'code':403,'errors':['The route is locked']}"));
         APIException error = http.expectApiException(() -> manager.deleteDestination(LARGE_ID));
-        assertEquals(404, error.getStatusCode());
+        assertEquals(403, error.getStatusCode());
         assertEquals("DELETE", error.getMethod());
-        assertEquals(Collections.singletonList("Unknown destination"), error.getErrors());
+        assertEquals(Collections.singletonList("The route is locked"), error.getErrors());
         http.request().assertEndpoint("DELETE", HOST, "/modules/api/v5.0/destinations/original/");
+    }
+
+    @Test
+    public void deleteDestinationPropagatesConflictForADepot() {
+        RouteDestinationsManager manager = manager();
+        http.respondWithoutBody(409);
+        APIException error = http.expectApiException(() -> manager.deleteDestination(LARGE_ID));
+        assertEquals(409, error.getStatusCode());
+        assertEquals("DELETE", error.getMethod());
+        http.request().assertEndpoint("DELETE", HOST, "/modules/api/v5.0/destinations/original/")
+                .assertQuery("route_destination_id", "3000000002");
     }
 
     @Test

@@ -6,7 +6,7 @@ import lombok.Data;
 /** The result of {@link RouteDestinationsManager#deleteDestination(long)}. */
 @Data
 public class DeleteDestinationResponse {
-    /** Whether the API confirmed the deletion ({@code deleted}). */
+    /** Whether the API deleted the stop ({@code deleted}). Unknown or inaccessible stops return {@code false}. */
     @SerializedName("deleted")
     private Boolean deleted;
 
