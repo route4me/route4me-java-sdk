@@ -591,7 +591,9 @@ public class VehiclesManagerV5Test {
         http.request(1).assertQuery("with_pagination", "1").assertNoQuery("page").assertNoQuery("per_page");
         http.request(2).assertEndpoint("GET", HOST, PROFILES_EP + "/3").assertNoBody();
         http.request(3).assertEndpoint("POST", HOST, PROFILES_EP)
-                .assertJson("name", "Box truck").assertJson("height", 3.5).assertJson("weight", 7500.0);
+                .assertJson("name", "Box truck").assertJson("height", 3.5).assertJson("weight", 7500.0)
+                .assertJsonLacks("height_unit", "width_unit", "length_unit", "weight_unit",
+                        "max_weight_per_axle_unit");
         http.request(4).assertEndpoint("DELETE", HOST, PROFILES_EP + "/3").assertNoBody();
         assertEquals("Box truck", profiles.getData().get(0).getName());
         assertEquals(Integer.valueOf(25), profiles.getTotal());
