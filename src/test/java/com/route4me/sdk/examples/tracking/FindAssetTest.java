@@ -15,10 +15,27 @@ public class FindAssetTest {
     public final MockHttp http = new MockHttp();
 
     @Test
-    public void emptyResponsePrintsNoTrackingDetails() throws Exception {
-        http.respondWithoutBody(204);
+    public void unknownTrackingNumberPrintsAShortMessage() throws Exception {
+        for (int status : new int[] {400, 404, 410}) {
+            http.respond(status, MockHttp.json("{'error':'Unknown tracking number'}"));
 
-        assertEquals("No tracking details were returned." + System.lineSeparator(), exampleOutput());
+            assertEquals("Tracking details are unavailable (HTTP " + status + ")." + System.lineSeparator(),
+                    exampleOutput());
+        }
+    }
+
+    @Test
+    public void goneDoesNotBlameTheTrackingNumberWhenTheEndpointIsDeprecated() throws Exception {
+        http.respond(410, MockHttp.json("{'error':'This endpoint is deprecated.'}"));
+
+        assertEquals("Tracking details are unavailable (HTTP 410)." + System.lineSeparator(), exampleOutput());
+    }
+
+    @Test
+    public void otherFailuresStillPropagate() {
+        http.respondWithoutBody(500);
+
+        assertEquals(500, http.expectApiException(this::exampleOutput).getStatusCode());
     }
 
     @Test

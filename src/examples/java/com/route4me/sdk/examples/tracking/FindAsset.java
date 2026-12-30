@@ -26,7 +26,18 @@ public class FindAsset {
     }
 
     static void printAsset(TrackingManager manager, String tracking, PrintStream out) throws APIException {
-        FindAssetResponse asset = manager.findAsset(tracking);
+        FindAssetResponse asset;
+        try {
+            asset = manager.findAsset(tracking);
+        } catch (APIException e) {
+            int status = e.getStatusCode();
+            // An unknown tracking number can return any of these statuses. A retired endpoint can also return 410.
+            if (status == 400 || status == 404 || status == 410) {
+                out.println("Tracking details are unavailable (HTTP " + status + ").");
+                return;
+            }
+            throw e;
+        }
         if (asset == null) {
             out.println("No tracking details were returned.");
             return;
