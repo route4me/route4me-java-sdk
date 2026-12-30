@@ -1,6 +1,7 @@
 // codebeat:disable[TOO_MANY_FUNCTIONS]
 package com.route4me.sdk.services.routing;
 
+import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
 import com.route4me.sdk.queryconverter.QueryParameter;
 import com.route4me.sdk.services.notes.Note;
@@ -296,7 +297,8 @@ public class Address {
      */
     @SerializedName("tracking_number")
     private String trackingNumber;
-    /** The route path point ({@code path_to_next}). */
+    /** Path points to the next destination, including points read from an encoded polyline. */
+    @JsonAdapter(RoutePathAdapterFactory.class)
     @SerializedName("path_to_next")
     private List<GeoCoordinates> pathtoNext;
     /** Wait time to next destination ({@code wait_time_to_next_destination}). */

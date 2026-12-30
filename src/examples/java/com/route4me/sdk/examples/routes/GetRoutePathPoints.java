@@ -2,9 +2,11 @@ package com.route4me.sdk.examples.routes;
 
 import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.services.routing.Address;
+import com.route4me.sdk.services.routing.GeoCoordinates;
 import com.route4me.sdk.services.routing.Route;
 import com.route4me.sdk.services.routing.RoutesRequest;
 import com.route4me.sdk.services.routing.RoutingManager;
+import java.io.IOException;
 
 /**
  * Gets a route with the compressed path points between its stops, with {@link RoutingManager#getRoute} and
@@ -19,16 +21,21 @@ public class GetRoutePathPoints {
             return;
         }
         String apiKey = System.getenv("R4M_API_KEY");
-        RoutingManager manager = new RoutingManager(apiKey);
-        try {
+        try (RoutingManager manager = new RoutingManager(apiKey)) {
             Route route = manager.getRoute(new RoutesRequest().setId(routeId).setRoutePathOutput("Points")
                     .setCompressPathPoints(true));
-            if (route.getAddresses() != null) {
-                for (Address address : route.getAddresses()) {
-                    System.out.println(address.getRouteDestinationId() + ": " + address.getAddress());
+            if (route == null || route.getAddresses() == null) {
+                return;
+            }
+            for (Address address : route.getAddresses()) {
+                System.out.println(address.getRouteDestinationId() + ": " + address.getAddress());
+                if (address.getPathtoNext() != null) {
+                    for (GeoCoordinates point : address.getPathtoNext()) {
+                        System.out.println(point.getLatitude() + ", " + point.getLongitude());
+                    }
                 }
             }
-        } catch (APIException e) {
+        } catch (APIException | IOException e) {
             e.printStackTrace();
         }
     }
