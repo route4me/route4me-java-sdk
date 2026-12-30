@@ -7,8 +7,8 @@ import java.io.IOException;
 
 /**
  * Prints today's route history in the requested format with {@link TrackingManager#getDeviceLocationHistoryText}.
- * Set {@code ROUTE_ID} and {@code R4M_API_KEY}, and set {@code TRACKING_FORMAT} to {@code json}, {@code xml},
- * {@code csv} or {@code txt}. The returned text is printed without adding or removing line breaks.
+ * Set {@code ROUTE_ID} and {@code R4M_API_KEY}, and set {@code TRACKING_FORMAT} to {@code json}, {@code xml}
+ * or {@code csv}. The returned text is printed without adding or removing line breaks.
  */
 public class GetDeviceLocationHistoryText {
     public static void main(String[] args) {
@@ -24,8 +24,8 @@ public class GetDeviceLocationHistoryText {
         }
         String format = System.getenv("TRACKING_FORMAT");
         format = format == null ? null : format.trim();
-        if (!"json".equals(format) && !"xml".equals(format) && !"csv".equals(format) && !"txt".equals(format)) {
-            System.err.println("Set TRACKING_FORMAT to json, xml, csv or txt.");
+        if (!"json".equals(format) && !"xml".equals(format) && !"csv".equals(format)) {
+            System.err.println("Set TRACKING_FORMAT to json, xml or csv.");
             return;
         }
         DeviceLocationHistoryRequest request = new DeviceLocationHistoryRequest()

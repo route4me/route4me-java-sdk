@@ -164,9 +164,9 @@ public class TrackingManagerTest {
         TrackingManager manager = manager();
         String[][] replies = {
             {"json", "{\"data\": [ {\"lt\":40.5,\"lg\":-74.5} ]}\n", "application/json"},
-            {"xml", "<?xml version=\"1.0\"?><history><point lat=\"40.5\"/></history>\n", "application/xml"},
-            {"csv", "lat,lng\r\n40.5,-74.5\r\n", "text/csv"},
-            {"txt", "40.5 -74.5\n  last position\n", "text/plain"}
+            {"xml", "<data><vehicle><point_data><p lat=\"40.5\" lng=\"-74.5\" time=\"1761040000\"/>"
+                    + "</point_data></vehicle></data>\n", "application/xml"},
+            {"csv", "timestamp,lat,lng,speed\r\n1761040000,40.5,-74.5,35\r\n", "text/csv"}
         };
         DeviceLocationHistoryRequest request = new DeviceLocationHistoryRequest().setRouteId(ROUTE_ID)
                 .setMemberId(3000000000L).setTimePeriod("custom").setStartDate(1761000000L)
@@ -184,7 +184,7 @@ public class TrackingManagerTest {
                     .assertQuery("last_position", "0").assertNoBody();
             assertNull(http.request(i).header("Content-Type"));
         }
-        assertEquals(4, http.requestCount());
+        assertEquals(replies.length, http.requestCount());
         assertEquals("custom", request.getTimePeriod());
         assertEquals(Long.valueOf(1761000000L), request.getStartDate());
     }
@@ -194,16 +194,16 @@ public class TrackingManagerTest {
         TrackingManager manager = manager();
         DeviceLocationHistoryRequest request = new DeviceLocationHistoryRequest().setRouteId(ROUTE_ID)
                 .setTimePeriod("today");
-        String csv = "place\r\nMontr\u00e9al\r\n";
-        String text = "\u6771\u4eac\n";
-        http.respondWithBytes(200, csv.getBytes(StandardCharsets.ISO_8859_1), "text/csv; charset=ISO-8859-1")
-                .respondWithBytes(200, text.getBytes(StandardCharsets.UTF_8), "text/plain")
+        String xml = "<data><!-- Montr\u00e9al --><vehicle><point_data/></vehicle></data>\r\n";
+        String text = "<data><!-- \u6771\u4eac --><vehicle><point_data/></vehicle></data>\n";
+        http.respondWithBytes(200, xml.getBytes(StandardCharsets.ISO_8859_1), "application/xml; charset=ISO-8859-1")
+                .respondWithBytes(200, text.getBytes(StandardCharsets.UTF_8), "application/xml")
                 .respondWithBytes(200, text.getBytes(StandardCharsets.UTF_8),
-                        "text/plain; charset=unknown-charset");
+                        "application/xml; charset=unknown-charset");
 
-        assertEquals(csv, manager.getDeviceLocationHistoryText(request, "csv"));
-        assertEquals(text, manager.getDeviceLocationHistoryText(request, "txt"));
-        assertEquals(text, manager.getDeviceLocationHistoryText(request, "txt"));
+        assertEquals(xml, manager.getDeviceLocationHistoryText(request, "xml"));
+        assertEquals(text, manager.getDeviceLocationHistoryText(request, "xml"));
+        assertEquals(text, manager.getDeviceLocationHistoryText(request, "xml"));
 
         http.request(0).assertQuery("time_period", "today").assertNoQuery("start_date")
                 .assertNoQuery("end_date").assertNoQuery("member_id").assertNoQuery("last_position");
@@ -222,6 +222,20 @@ public class TrackingManagerTest {
     }
 
     @Test
+    public void getDeviceLocationHistoryTextRejectsInvalidApiKeyEvenWithHttpSuccess() {
+        TrackingManager manager = manager();
+        DeviceLocationHistoryRequest request = new DeviceLocationHistoryRequest().setRouteId(ROUTE_ID);
+        http.respond(200, "Invalid API Key", "text/plain")
+                .respond(200, "Invalid API Key\r\n", "text/plain")
+                .respond(200, "Invalid API Key", "text/plain");
+
+        for (String format : Arrays.asList("json", "xml", "csv")) {
+            APIException error = http.expectApiException(() -> manager.getDeviceLocationHistoryText(request, format));
+            assertEquals("Invalid API Key", error.getMessage());
+        }
+    }
+
+    @Test
     public void getDeviceLocationHistoryTextPreservesHttpAndTransportErrors() {
         TrackingManager manager = manager();
         DeviceLocationHistoryRequest request = new DeviceLocationHistoryRequest().setRouteId(ROUTE_ID);
@@ -231,7 +245,7 @@ public class TrackingManagerTest {
         APIException denied = http.expectApiException(
                 () -> manager.getDeviceLocationHistoryText(request, "csv"));
         APIException failed = http.expectApiException(
-                () -> manager.getDeviceLocationHistoryText(request, "txt"));
+                () -> manager.getDeviceLocationHistoryText(request, "xml"));
 
         assertEquals(403, denied.getStatusCode());
         assertEquals("GET", denied.getMethod());
@@ -254,7 +268,7 @@ public class TrackingManagerTest {
         http.expectThrows(IllegalArgumentException.class,
                 () -> manager.getDeviceLocationHistoryText(
                         new DeviceLocationHistoryRequest().setRouteId("  "), "json"));
-        for (String format : Arrays.asList(null, "", " ", "CSV", "yaml", "serialized", "json&other=1")) {
+        for (String format : Arrays.asList(null, "", " ", "CSV", "txt", "yaml", "serialized", "json&other=1")) {
             http.expectThrows(IllegalArgumentException.class,
                     () -> manager.getDeviceLocationHistoryText(request, format));
         }
