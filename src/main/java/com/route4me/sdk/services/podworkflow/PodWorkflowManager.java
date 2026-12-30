@@ -97,6 +97,10 @@ public class PodWorkflowManager extends Manager {
      * Creates a POD workflow: {@code POST https://wh.route4me.com/modules/api/v5.0/workflows}, with the workflow as the
      * JSON body.
      *
+     * <p>Supply at least one action in {@code done_actions} or {@code failed_actions}.
+     * The account determines which action types are available. The workflow ID accepts
+     * 1 to 128 letters, digits, dashes and underscores.
+     *
      * @param workflow the workflow; the spec requires {@code workflow_id}, {@code is_enabled} and {@code title}
      * @return the created workflow
      * @throws IllegalArgumentException if {@code workflow} is {@code null} or a required field is missing
