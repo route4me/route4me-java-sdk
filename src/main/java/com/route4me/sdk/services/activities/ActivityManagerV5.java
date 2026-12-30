@@ -34,12 +34,12 @@ public class ActivityManagerV5 extends Manager {
      * To continue, send the same route ID and the previous page's cursor.
      *
      * @param routeId the route to read
-     * @param request the type, member, period, page size and cursor, or {@code null} for the default first page
+     * @param request the activity type, page size and cursor, or {@code null} for the default first page
      * @return one page of activities, or {@code null} for an empty response body
      * @throws IllegalArgumentException if the route ID is blank or invalid as a path segment
      * @throws APIException if the request fails, the server answers with an error status or the reply cannot be parsed
      */
-    public ActivitiesV5 getRouteActivities(String routeId, ActivityRequestV5 request) throws APIException {
+    public ActivitiesV5 getRouteActivities(String routeId, RouteActivityRequestV5 request) throws APIException {
         if (routeId == null || routeId.trim().isEmpty()) {
             throw new IllegalArgumentException("The route ID is required");
         }

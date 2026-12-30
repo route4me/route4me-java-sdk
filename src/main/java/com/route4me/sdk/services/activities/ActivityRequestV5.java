@@ -4,7 +4,7 @@ import com.route4me.sdk.queryconverter.QueryParameter;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
-/** Optional filters and paging for the account and route feeds. Null fields are omitted. */
+/** Optional filters and paging for {@link ActivityManagerV5#getActivities}. Null fields are omitted. */
 @Data
 @Accessors(chain = true)
 public class ActivityRequestV5 {
@@ -16,11 +16,11 @@ public class ActivityRequestV5 {
     @QueryParameter("member_id")
     private Long memberId;
 
-    /** The start of the activity date range, as a Unix timestamp ({@code start}). */
+    /** Start of the range as a Unix timestamp. The account feed ignores this value unless {@code end} is set. */
     @QueryParameter("start")
     private Long start;
 
-    /** The end of the activity date range, as a Unix timestamp ({@code end}). */
+    /** End of the range as a Unix timestamp. The account feed ignores this value unless {@code start} is set. */
     @QueryParameter("end")
     private Long end;
 

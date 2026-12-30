@@ -1,7 +1,12 @@
 package com.route4me.sdk.services.activities;
 
+import com.google.gson.JsonDeserializationContext;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
+import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
 import com.route4me.sdk.services.users.User;
+import java.lang.reflect.Type;
 import lombok.Data;
 
 /** An event from the V5 activity feed; its activity type is preserved as the string returned by the server. */
@@ -39,6 +44,18 @@ public class ActivityV5 {
     @SerializedName("note_id")
     private String noteId;
 
-    /** Information about the member who performed the activity ({@code member}). */
+    /** The member who performed the activity, or {@code null} if the member could not be found. */
+    @JsonAdapter(ActivityMemberAdapter.class)
     private User member;
+
+    /** The activity feed represents an unknown member as an empty array. */
+    static final class ActivityMemberAdapter implements JsonDeserializer<User> {
+        @Override
+        public User deserialize(JsonElement value, Type type, JsonDeserializationContext context) {
+            if (value.isJsonArray() && value.getAsJsonArray().size() == 0) {
+                return null;
+            }
+            return context.deserialize(value, type);
+        }
+    }
 }

@@ -56,6 +56,30 @@ public class ActivityManagerV5Test {
     }
 
     @Test
+    public void missingMembersDoNotDiscardOtherActivitiesOrTheirCursor() throws Exception {
+        ActivityManagerV5 manager = manager();
+        http.respond(200, json("{'results':[{'member_id':42,'member':[]},{'member':null},"
+                + "{'member':{'member_first_name':'Sam'}}],'total':3,'next_page_cursor':'page-two'}"));
+
+        ActivitiesV5 page = manager.getActivities(null);
+
+        assertEquals(3, page.getResults().size());
+        assertEquals(Long.valueOf(42), page.getResults().get(0).getMemberId());
+        assertNull(page.getResults().get(0).getMember());
+        assertNull(page.getResults().get(1).getMember());
+        assertEquals("Sam", page.getResults().get(2).getMember().getMemberFirstName());
+        assertEquals("page-two", page.getNextPageCursor());
+    }
+
+    @Test
+    public void nonEmptyMemberArraysStillReportAParseError() {
+        ActivityManagerV5 manager = manager();
+        http.respond(200, json("{'results':[{'member':[{'member_id':42}]}],'total':1}"));
+
+        http.expectApiException(() -> manager.getActivities(null));
+    }
+
+    @Test
     public void omittedFiltersSendNoQuery() throws Exception {
         ActivityManagerV5 manager = manager();
         http.respondToAll(200, json("{'results':[],'total':0}"));
@@ -76,15 +100,18 @@ public class ActivityManagerV5Test {
         ActivityManagerV5 manager = manager();
         http.respond(200, json("{'results':[{'activity_id':'A'}],'total':1,'next_page_cursor':'a+/b=&c'}"))
                 .respond(200, json("{'results':[{'activity_id':'B'}],'total':1,'next_page_cursor':null}"));
-        ActivityRequestV5 request = new ActivityRequestV5().setLimit(1);
+        RouteActivityRequestV5 request = new RouteActivityRequestV5().setType("note-insert").setLimit(1);
 
         ActivitiesV5 first = manager.getRouteActivities("ROUTE-1", request);
         request.setStartCursor(first.getNextPageCursor());
         ActivitiesV5 second = manager.getRouteActivities("ROUTE-1", request);
 
         http.request(0).assertEndpoint("GET", HOST, FEED_EP + "/ROUTE-1").assertApiKeyAsBearer()
+                .assertQuery("activity_type", "note-insert")
+                .assertNoQuery("member_id").assertNoQuery("start").assertNoQuery("end")
                 .assertQuery("limit", "1").assertNoQuery("route_id").assertNoQuery("start_cursor").assertNoBody();
         http.request(1).assertEndpoint("GET", HOST, FEED_EP + "/ROUTE-1").assertApiKeyAsBearer()
+                .assertQuery("activity_type", "note-insert")
                 .assertQuery("limit", "1").assertQuery("start_cursor", "a+/b=&c")
                 .assertNoQuery("route_id").assertNoQuery("offset").assertNoBody();
         assertEquals(Long.valueOf(1), first.getTotal());

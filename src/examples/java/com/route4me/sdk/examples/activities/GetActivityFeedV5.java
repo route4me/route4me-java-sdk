@@ -5,6 +5,7 @@ import com.route4me.sdk.services.activities.ActivitiesV5;
 import com.route4me.sdk.services.activities.ActivityManagerV5;
 import com.route4me.sdk.services.activities.ActivityRequestV5;
 import com.route4me.sdk.services.activities.ActivityV5;
+import com.route4me.sdk.services.activities.RouteActivityRequestV5;
 import java.io.IOException;
 
 /**
@@ -24,12 +25,18 @@ public class GetActivityFeedV5 {
             System.err.println("Supply a route ID or unset ROUTE_ID to read the account feed.");
             return;
         }
-        ActivityRequestV5 request = new ActivityRequestV5().setLimit(20)
-                .setType(System.getenv("ACTIVITY_TYPE"));
+        String type = System.getenv("ACTIVITY_TYPE");
+        String cursor = null;
         try (ActivityManagerV5 manager = new ActivityManagerV5(apiKey)) {
             for (int page = 1; page <= 2; page++) {
-                ActivitiesV5 response = routeId == null ? manager.getActivities(request)
-                        : manager.getRouteActivities(routeId.trim(), request);
+                ActivitiesV5 response;
+                if (routeId == null) {
+                    ActivityRequestV5 account = new ActivityRequestV5().setLimit(20).setType(type);
+                    response = manager.getActivities(account.setStartCursor(cursor));
+                } else {
+                    RouteActivityRequestV5 route = new RouteActivityRequestV5().setLimit(20).setType(type);
+                    response = manager.getRouteActivities(routeId.trim(), route.setStartCursor(cursor));
+                }
                 if (response == null || response.getResults() == null) {
                     System.out.println("No activity feed returned.");
                     return;
@@ -40,11 +47,11 @@ public class GetActivityFeedV5 {
                         System.out.println(activity.getType() + ": " + activity.getMessage());
                     }
                 }
-                String cursor = response.getNextPageCursor();
-                if (cursor == null || cursor.isEmpty() || cursor.equals(request.getStartCursor())) {
+                String next = response.getNextPageCursor();
+                if (next == null || next.isEmpty() || next.equals(cursor)) {
                     break;
                 }
-                request.setStartCursor(cursor);
+                cursor = next;
             }
         } catch (APIException | IOException | IllegalArgumentException e) {
             System.err.println("Could not read the activity feed. Check the route ID and account access.");
