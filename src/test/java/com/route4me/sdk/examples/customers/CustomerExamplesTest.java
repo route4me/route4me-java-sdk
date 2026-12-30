@@ -2,7 +2,6 @@ package com.route4me.sdk.examples.customers;
 
 import com.route4me.sdk.services.customers.CustomerManager;
 import com.route4me.sdk.testsupport.MockHttp;
-import java.util.Collections;
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -38,14 +37,48 @@ public class CustomerExamplesTest {
     }
 
     @Test
-    public void renameSendsAndPrintsOnlyTheCustomerName() throws Exception {
+    public void renamePreservesFacilityLinksAndPrintsOnlyTheName() throws Exception {
+        http.respond(200, MockHttp.json("{'name':'Old name','customer_id':'CUST-1','facility_ids':['FAC-1','FAC-2'],"
+                + "'contacts':[{'email':'contact@example.com'}],'tax_id':'test-tax-id'}"));
         http.respond(200, CUSTOMER);
         try (CustomerManager manager = http.install(new CustomerManager(MockHttp.API_KEY))) {
             assertEquals("Updated customer: Example Bakery",
                     UpdateCustomer.rename(manager, "CUST-1", "Example Bakery"));
         }
-        http.request().assertEndpoint("PUT", HOST, CUSTOMERS + "/CUST-1").assertApiKeyAsBearer()
-                .assertJson("name", "Example Bakery");
-        assertEquals(Collections.singleton("name"), http.request().jsonKeys());
+        assertEquals(2, http.requestCount());
+        http.request(0).assertEndpoint("GET", HOST, CUSTOMERS + "/CUST-1").assertApiKeyAsBearer().assertNoBody();
+        http.request(1).assertEndpoint("PUT", HOST, CUSTOMERS + "/CUST-1").assertApiKeyAsBearer()
+                .assertJson("name", "Example Bakery").assertJson("facility_ids[0]", "FAC-1")
+                .assertJson("facility_ids[1]", "FAC-2");
+        assertEquals(2, http.request(1).jsonKeys().size());
+    }
+
+    @Test
+    public void renameSendsAnExplicitEmptyListWhenTheCustomerHasNoFacilities() throws Exception {
+        http.respond(200, MockHttp.json("{'customer_id':'CUST-1','facility_ids':[]}"));
+        http.respondWithoutBody(204);
+        try (CustomerManager manager = http.install(new CustomerManager(MockHttp.API_KEY))) {
+            assertEquals("No customer details were returned.", UpdateCustomer.rename(manager, "CUST-1", "Bakery"));
+        }
+        assertEquals(0, http.request(1).json().getAsJsonArray("facility_ids").size());
+    }
+
+    @Test
+    public void renameStopsWhenTheLookupOmitsFacilityIds() throws Exception {
+        http.respond(200, CUSTOMER);
+        try (CustomerManager manager = http.install(new CustomerManager(MockHttp.API_KEY))) {
+            assertEquals("Customer unchanged because the lookup did not return facility IDs.",
+                    UpdateCustomer.rename(manager, "CUST-1", "Bakery"));
+        }
+        http.request().assertEndpoint("GET", HOST, CUSTOMERS + "/CUST-1");
+    }
+
+    @Test
+    public void renameDoesNotWriteAfterALookupError() throws Exception {
+        http.respond(404, MockHttp.json("{'message':'Customer not found'}"));
+        try (CustomerManager manager = http.install(new CustomerManager(MockHttp.API_KEY))) {
+            http.expectApiException(() -> UpdateCustomer.rename(manager, "CUST-1", "Bakery"));
+        }
+        http.request().assertEndpoint("GET", HOST, CUSTOMERS + "/CUST-1");
     }
 }
