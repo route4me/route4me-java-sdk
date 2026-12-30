@@ -3,6 +3,8 @@ package com.route4me.sdk.examples.schedules;
 import com.route4me.sdk.examples.utils.ExampleInput;
 import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.services.schedules.ReplaceRouteScheduleRequest;
+import com.route4me.sdk.services.schedules.RouteScheduleResponse;
+import com.route4me.sdk.services.schedules.RouteScheduleResponseData;
 import com.route4me.sdk.services.schedules.SchedulesManager;
 import java.io.IOException;
 import java.time.LocalDate;
@@ -14,34 +16,42 @@ import java.util.Map;
 
 /**
  * Replaces a route's recurrence with weekdays in UTC through {@link SchedulesManager#replaceRouteSchedule}. Set
- * {@code ROUTE_ID}, {@code SCHEDULE_UID}, {@code START_DATE}, {@code END_DATE} and {@code R4M_API_KEY}
+ * {@code ROUTE_ID}, {@code START_DATE}, {@code END_DATE} and {@code R4M_API_KEY}
  * for a test account.
- * Dates use {@code YYYY-MM-DD}. This changes the recurrence of that route; it does not request immediate creation.
+ * Dates use {@code YYYY-MM-DD}. This replaces the old schedule and future route copies.
+ * Use a route with one schedule, an assigned driver and a vehicle.
  */
 public class ReplaceRouteSchedule {
     public static void main(String[] args) {
         String routeId = ScheduleExampleInput.requiredId("ROUTE_ID");
-        String scheduleUid = ScheduleExampleInput.requiredId("SCHEDULE_UID");
         LocalDate start = ExampleInput.toDate("START_DATE", System.getenv("START_DATE"));
         LocalDate end = ExampleInput.toDate("END_DATE", System.getenv("END_DATE"));
-        if (routeId == null || scheduleUid == null || start == null || end == null) {
+        if (routeId == null || start == null || end == null) {
             return;
         }
         if (end.isBefore(start)) {
             System.err.println("END_DATE must be on or after START_DATE.");
             return;
         }
+        try (SchedulesManager manager = new SchedulesManager(System.getenv("R4M_API_KEY"))) {
+            System.out.println(replace(manager, routeId, start, end));
+        } catch (APIException | IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    /** Retain the assignments while replacing the recurrence with a new schedule. */
+    static RouteScheduleResponse replace(SchedulesManager manager, String routeId, LocalDate start, LocalDate end)
+            throws APIException {
+        RouteScheduleResponseData link = ScheduleExampleInput.current(manager, routeId);
         ReplaceRouteScheduleRequest request = new ReplaceRouteScheduleRequest();
-        request.setScheduleUid(scheduleUid);
+        request.setMemberId(link.getMemberId());
+        request.setVehicleId(link.getVehicleId());
         request.setName("Replacement weekday schedule");
         request.setTimezone("UTC");
         request.setScheduleData(weekdays(start, end));
         request.setSync(false);
-        try (SchedulesManager manager = new SchedulesManager(System.getenv("R4M_API_KEY"))) {
-            System.out.println(manager.replaceRouteSchedule(routeId, request));
-        } catch (APIException | IOException e) {
-            e.printStackTrace();
-        }
+        return manager.replaceRouteSchedule(routeId, request);
     }
 
     /** Builds a weekly recurrence from Monday through Friday, bounded by the caller's dates. */

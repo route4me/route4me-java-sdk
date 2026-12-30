@@ -22,25 +22,16 @@ public class UpdateSchedule {
             return;
         }
         try (SchedulesManager manager = new SchedulesManager(System.getenv("R4M_API_KEY"))) {
-            ScheduleList response = manager.getSchedule(scheduleUid);
-            if (response != null && response.getData() != null) {
-                for (Schedule current : response.getData()) {
-                    if (current != null && scheduleUid.equals(current.getScheduleUid())) {
-                        Schedule request = new Schedule();
-                        request.setName(name.trim());
-                        request.setScheduleData(current.getScheduleData());
-                        request.setScheduleBlacklist(current.getScheduleBlacklist());
-                        request.setTimezone(current.getTimezone());
-                        request.setAdvanceInterval(current.getAdvanceInterval());
-                        request.setAdvanceScheduleIntervalDays(current.getAdvanceScheduleIntervalDays());
-                        System.out.println(manager.updateSchedule(scheduleUid, request));
-                        return;
-                    }
-                }
-            }
-            System.err.println("The selected schedule was not returned; no update was sent.");
+            System.out.println(rename(manager, scheduleUid, name.trim()));
         } catch (APIException | IOException e) {
             e.printStackTrace();
         }
+    }
+
+    /** Send only the name. Sending the returned recurrence can drop weekly and daily settings. */
+    static ScheduleList rename(SchedulesManager manager, String scheduleUid, String name) throws APIException {
+        Schedule request = new Schedule();
+        request.setName(name);
+        return manager.updateSchedule(scheduleUid, request);
     }
 }

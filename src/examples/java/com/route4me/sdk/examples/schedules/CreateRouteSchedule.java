@@ -7,7 +7,8 @@ import java.io.IOException;
 
 /**
  * Links an existing route to an existing schedule with {@link SchedulesManager#createRouteSchedule}. Set
- * {@code ROUTE_ID}, {@code SCHEDULE_UID} and {@code R4M_API_KEY} for a test account: this changes the route's schedule.
+ * {@code ROUTE_ID}, {@code SCHEDULE_UID} and {@code R4M_API_KEY} for a test account.
+ * This adds a link. Any existing schedule remains linked.
  */
 public class CreateRouteSchedule {
     public static void main(String[] args) {

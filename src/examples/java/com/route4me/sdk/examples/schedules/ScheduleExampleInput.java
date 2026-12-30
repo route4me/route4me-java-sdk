@@ -1,12 +1,30 @@
 package com.route4me.sdk.examples.schedules;
 
 import com.route4me.sdk.examples.utils.ExampleInput;
+import com.route4me.sdk.exception.APIException;
+import com.route4me.sdk.services.schedules.RouteScheduleResponse;
+import com.route4me.sdk.services.schedules.RouteScheduleResponseData;
+import com.route4me.sdk.services.schedules.SchedulesManager;
 import java.util.List;
 
 /** Reads the explicit route and schedule targets of these examples. */
 final class ScheduleExampleInput {
 
     private ScheduleExampleInput() {
+    }
+
+    /** Limit changes to a route with one identifiable schedule and known assignments. */
+    static RouteScheduleResponseData current(SchedulesManager manager, String routeId) throws APIException {
+        RouteScheduleResponse response = manager.getRouteSchedule(routeId);
+        if (response == null || response.getData() == null || response.getData().size() != 1) {
+            throw new APIException("Select a test route with exactly one schedule.");
+        }
+        RouteScheduleResponseData link = response.getData().get(0);
+        if (link == null || !routeId.equals(link.getRouteId()) || link.getScheduleUid() == null
+                || link.getMemberId() == null || link.getVehicleId() == null || link.getVehicleId().trim().isEmpty()) {
+            throw new APIException("The route, schedule, driver or vehicle could not be confirmed.");
+        }
+        return link;
     }
 
     /** Returns one nonempty path ID from the environment, or prints why it cannot be used. */

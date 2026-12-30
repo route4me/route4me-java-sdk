@@ -1,8 +1,11 @@
 package com.route4me.sdk.services.schedules;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParseException;
 import com.route4me.sdk.Manager;
 import com.route4me.sdk.RequestMethod;
 import com.route4me.sdk.exception.APIException;
+import java.util.Collections;
 import org.apache.http.HttpEntity;
 import org.apache.http.client.utils.URIBuilder;
 
@@ -366,7 +369,7 @@ public class SchedulesManager extends Manager {
      * request as the JSON body.
      *
      * @param request the master route, the schedule and the date; the API requires the route ID
-     * @return the created routes
+     * @return the created routes, with an empty list when the API returns {@code []}
      * @throws IllegalArgumentException if {@code request} or its route ID is {@code null}
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
      */
@@ -375,8 +378,18 @@ public class SchedulesManager extends Manager {
         requireRequest(request);
         require(request.getRouteId(), "route_id");
         URIBuilder builder = v5Builder(SCHEDULED_ROUTES_GET_COPIES_EP);
-        return this.makeRequest(RequestMethod.POST, builder, this.gson.toJson(request),
-                RouteScheduleCopiesResponse.class);
+        JsonElement reply = this.makeRequest(RequestMethod.POST, builder, this.gson.toJson(request), JsonElement.class);
+        if (reply != null && reply.isJsonArray() && reply.getAsJsonArray().size() == 0) {
+            RouteScheduleCopiesResponse empty = new RouteScheduleCopiesResponse();
+            empty.setParentRouteId(request.getRouteId());
+            empty.setScheduledRoutes(Collections.emptyList());
+            return empty;
+        }
+        try {
+            return this.gson.fromJson(reply, RouteScheduleCopiesResponse.class);
+        } catch (JsonParseException | IllegalStateException ex) {
+            throw new APIException("Could not read the scheduled route copies.");
+        }
     }
 
     // --- Schedule calendar (V4) ---
