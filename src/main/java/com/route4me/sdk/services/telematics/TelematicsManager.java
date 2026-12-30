@@ -18,7 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import org.apache.http.NameValuePair;
 import org.apache.http.client.utils.URIBuilder;
 import org.apache.http.message.BasicNameValuePair;
@@ -560,11 +559,10 @@ public class TelematicsManager extends Manager {
      * <p>This replaces the deprecated {@link #getTelematicsVendorsInfo()} and the
      * {@code searchVendorBy...} methods, whose host is retired.
      *
-     * <p>The optional vendor ID set filters this page in the SDK. An empty filtered page can still
-     * have later pages with matches. To determine when pagination ends, read the unfiltered pages.
+     * <p>The server filters by vendor ID ({@code vendors[]}) before applying {@code page} and {@code per_page}.
      *
-     * @param filters the filters, or {@code null} for the whole catalog; booleans are sent
-     *                as {@code 1} or {@code 0}
+     * @param filters the catalog filters and paging options, or {@code null} for the server defaults.
+     *                Boolean values are sent as {@code 1} or {@code 0}.
      * @return the matching vendors, under {@code data}
      * @throws APIException if the request fails
      */
@@ -575,20 +573,14 @@ public class TelematicsManager extends Manager {
             setIfPresent(builder, "country", filters.getCountry());
             setIfPresent(builder, "feature", filters.getFeature());
             builder.addParameters(QueryConverter.toBracketedParameters("features", filters.getFeatures()));
+            builder.addParameters(QueryConverter.toBracketedParameters("vendors", filters.getVendorIds()));
             setIfPresent(builder, "size", filters.getSize());
             setIfPresent(builder, "is_integrated", flag(filters.getIsIntegrated()));
             setIfPresent(builder, "display_hidden", flag(filters.getDisplayHidden()));
             setIfPresent(builder, "page", filters.getPage());
             setIfPresent(builder, "per_page", filters.getPerPage());
         }
-        Set<String> ids = filters == null ? null : filters.getVendorIds();
-        TelematicsVendorsV5Response page = makeRequest(RequestMethod.GET, builder, "",
-                TelematicsVendorsV5Response.class);
-        if (ids != null && page != null && page.getData() != null) {
-            page.getData().removeIf(vendor -> vendor == null || vendor.getVendorID() == null
-                    || !ids.contains(vendor.getVendorID()));
-        }
-        return page;
+        return makeRequest(RequestMethod.GET, builder, "", TelematicsVendorsV5Response.class);
     }
 
     /**

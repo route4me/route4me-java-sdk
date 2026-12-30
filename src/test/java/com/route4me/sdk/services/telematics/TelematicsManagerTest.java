@@ -11,7 +11,6 @@ import org.junit.Test;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -448,31 +447,52 @@ public class TelematicsManagerTest {
     }
 
     @Test
-    public void filterVendorIdsOnTheRequestedPageInCatalogOrder() throws Exception {
+    public void sendsVendorIdsAsRepeatedQueryParametersAlongsidePagingAndFeatures() throws Exception {
         TelematicsManager manager = manager();
-        http.respond(200, json("{'data':[{'id':55},null,{'id':'8'},{},{'id':'A1'}]}"));
-        TelematicsVendorsV5Request filters = new TelematicsVendorsV5Request().setPage(2).setSearch("fleet")
-                .setVendorIds(new LinkedHashSet<>(Arrays.asList("A1", "55", "unknown")));
+        http.respond(200, json("{'data':[{'id':4294967297}]}"));
+        TelematicsVendorsV5Request filters = new TelematicsVendorsV5Request().setPage(2).setPerPage(1)
+                .setVendorIds(Arrays.asList(55L, 4294967297L)).setFeatures(Arrays.asList("gps", "engine hours"));
 
         List<TelematicsVendorInfo> matches = manager.getTelematicsVendorsV5(filters).getData();
 
         http.request().assertEndpoint("GET", WH, "/modules/api/v5.0/telematics/vendors/all")
-                .assertQuery("page", "2").assertQuery("search", "fleet").assertNoBody();
-        assertEquals(2, http.request().getQueryParameters().size());
-        assertEquals(2, matches.size());
-        assertEquals("55", matches.get(0).getVendorID());
-        assertEquals("A1", matches.get(1).getVendorID());
-        assertEquals(3, filters.getVendorIds().size());
+                .assertApiKeyAsBearer().assertNoBody().assertQuery("page", "2").assertQuery("per_page", "1")
+                .assertQueryValues("vendors[]", "55", "4294967297")
+                .assertQueryValues("features[]", "gps", "engine hours")
+                .assertNoQuery("vendors").assertNoQuery("vendor_id");
+        assertEquals(1, matches.size());
+        assertEquals("4294967297", matches.get(0).getVendorID());
+        assertEquals(Arrays.asList(55L, 4294967297L), filters.getVendorIds());
     }
 
     @Test
-    public void distinguishEmptyAndUnsetVendorIdFilters() throws Exception {
+    public void emptyAndUnsetVendorIdListsBothOmitTheFilter() throws Exception {
         TelematicsManager manager = manager();
-        http.respondToAll(200, json("{'data':[{'id':'X'}]}"));
-        TelematicsVendorsV5Request filters = new TelematicsVendorsV5Request().setVendorIds(Collections.emptySet());
-        assertTrue(manager.getTelematicsVendorsV5(filters).getData().isEmpty());
-        assertEquals(1, manager.getTelematicsVendorsV5(filters.setVendorIds(null)).getData().size());
+        http.respondToAll(200, json("{'data':[{'id':'55'}]}"));
+        TelematicsVendorsV5Request filters = new TelematicsVendorsV5Request()
+                .setVendorIds(Collections.emptyList());
+
+        assertEquals("55", manager.getTelematicsVendorsV5(filters).getData().get(0).getVendorID());
+        filters.setVendorIds(null);
+        assertEquals("55", manager.getTelematicsVendorsV5(filters).getData().get(0).getVendorID());
+        assertTrue(http.request(0).getQueryParameters().isEmpty());
+        assertTrue(http.request(1).getQueryParameters().isEmpty());
         assertEquals(2, http.requestCount());
+    }
+
+    @Test
+    public void leavesTheReturnedVendorPageIntact() throws Exception {
+        TelematicsManager manager = manager();
+        http.respond(200, json("{'data':[{'id':'55'},{'id':8}]}"));
+        TelematicsVendorsV5Request filters = new TelematicsVendorsV5Request()
+                .setVendorIds(Collections.singletonList(55L));
+
+        List<TelematicsVendorInfo> vendors = manager.getTelematicsVendorsV5(filters).getData();
+
+        http.request().assertQuery("vendors[]", "55");
+        assertEquals(2, vendors.size());
+        assertEquals("55", vendors.get(0).getVendorID());
+        assertEquals("8", vendors.get(1).getVendorID());
     }
 
     @Test
