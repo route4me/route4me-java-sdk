@@ -19,7 +19,11 @@ import java.util.Map;
  * {@code ROUTE_ID}, {@code START_DATE}, {@code END_DATE} and {@code R4M_API_KEY}
  * for a test account.
  * Dates use {@code YYYY-MM-DD}. This replaces the old schedule and future route copies.
- * Use a route with one schedule, an assigned driver and a vehicle.
+ *
+ * <p>Use a test route with an assigned driver, a vehicle and exactly one schedule that no other
+ * route uses. Verify that separately before running this example. The lookup returns only one
+ * schedule even when several are linked. Replacement deletes all of the route's schedules,
+ * so other routes also lose any shared schedules. The old blacklist and advance intervals are lost.
  */
 public class ReplaceRouteSchedule {
     public static void main(String[] args) {

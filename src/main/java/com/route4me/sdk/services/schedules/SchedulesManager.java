@@ -209,7 +209,8 @@ public class SchedulesManager extends Manager {
     }
 
     /**
-     * Gets the schedule of a route: {@code GET
+     * Gets one schedule of a route, even if several are linked. The result cannot establish
+     * that the route has only one schedule. Uses {@code GET
      * https://wh.route4me.com/modules/api/v5.0/recurring-routes/route-schedules/{routeId}}.
      *
      * @param routeId the route ID
@@ -245,7 +246,7 @@ public class SchedulesManager extends Manager {
     }
 
     /**
-     * Removes the schedule of a route: {@code DELETE
+     * Removes all schedule links from a route with {@code DELETE
      * https://wh.route4me.com/modules/api/v5.0/recurring-routes/route-schedules/{routeId}}.
      *
      * @param routeId the route ID
@@ -300,13 +301,14 @@ public class SchedulesManager extends Manager {
     }
 
     /**
-     * Replaces the schedule of a route: {@code PUT
+     * Replaces all schedules of a route. This deletes the old schedules even if other routes share them.
+     * Previous blacklists and advance intervals are lost. Uses {@code PUT
      * https://wh.route4me.com/modules/api/v5.0/recurring-routes/route-schedules/replace/{routeId}}, with the request as
      * the JSON
      * body.
      *
      * @param routeId the route ID
-     * @param request the new schedule, driver and vehicle; the API requires the recurrence rules ({@code schedule})
+     * @param request the new schedule, driver and vehicle. The API requires the recurrence rules ({@code schedule})
      * @return the new route schedule
      * @throws IllegalArgumentException if {@code routeId} is {@code null}, empty, {@code .} or {@code ..}, or contains
      *     {@code /}, {@code \} or {@code ;}, or {@code request} or its recurrence rules are {@code null}

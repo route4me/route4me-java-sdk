@@ -13,6 +13,10 @@ import java.io.IOException;
  * Switches a test route from one schedule to another. Set {@code ROUTE_ID}, {@code SCHEDULE_UID}
  * and {@code R4M_API_KEY}. A PUT with a different ID adds another link. Switching requires two requests
  * after validation. If creation fails after deletion, check the route and restore the old link if needed.
+ *
+ * <p>Verify separately that this test route has exactly one schedule. The lookup returns only one
+ * schedule even when there are others, so the example cannot detect a second link. The DELETE
+ * removes every schedule link on the route. Only the one returned ID is available for recovery.
  */
 public class UpdateRouteSchedule {
     public static void main(String[] args) {
@@ -45,7 +49,7 @@ public class UpdateRouteSchedule {
         request.setScheduleUid(scheduleUid);
         request.setMemberId(current.getMemberId());
         request.setVehicleId(current.getVehicleId());
-        System.out.println("Previous schedule ID for recovery: " + current.getScheduleUid());
+        System.out.println("Only the visible schedule ID is available for recovery: " + current.getScheduleUid());
         if (!DeleteRouteSchedule.removeSchedule(manager, routeId)) {
             throw new APIException("The API did not confirm removal of the old link.");
         }

@@ -13,7 +13,7 @@ final class ScheduleExampleInput {
     private ScheduleExampleInput() {
     }
 
-    /** Limit changes to a route with one identifiable schedule and known assignments. */
+    /** Check the one visible schedule and its assignments. The lookup cannot reveal additional links. */
     static RouteScheduleResponseData current(SchedulesManager manager, String routeId) throws APIException {
         RouteScheduleResponse response = manager.getRouteSchedule(routeId);
         if (response == null || response.getData() == null || response.getData().size() != 1) {

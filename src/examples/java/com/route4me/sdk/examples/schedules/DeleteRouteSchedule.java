@@ -6,7 +6,8 @@ import com.route4me.sdk.services.schedules.StatusResponse;
 import java.io.IOException;
 
 /**
- * Removes the schedule link and keeps the route. Set {@code ROUTE_ID} and {@code R4M_API_KEY} for a test account.
+ * Removes all schedule links from the specified route and keeps the route itself.
+ * Set {@code ROUTE_ID} and {@code R4M_API_KEY} for a test account.
  * Use {@link SchedulesManager#deleteRouteSchedule} for this operation. In SDK 2.0.0 the similarly named
  * {@code deleteRouteScheduleItems} can delete the route itself.
  */
@@ -23,7 +24,7 @@ public class DeleteRouteSchedule {
         }
         try (SchedulesManager manager = new SchedulesManager(apiKey)) {
             if (removeSchedule(manager, routeId)) {
-                System.out.println("Route schedule removed.");
+                System.out.println("All schedule links removed from the route.");
             } else {
                 System.err.println("The API did not confirm schedule removal.");
             }
