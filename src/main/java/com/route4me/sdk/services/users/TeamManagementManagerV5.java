@@ -8,8 +8,10 @@ import com.route4me.sdk.RequestMethod;
 import com.route4me.sdk.exception.APIException;
 import org.apache.http.HttpEntity;
 
-import java.util.LinkedHashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 
 /** Manages the members of the team through the V5 API ({@code https://wh.route4me.com/modules/api/v5.0/team}). */
 public class TeamManagementManagerV5 extends Manager {
@@ -136,7 +138,8 @@ public class TeamManagementManagerV5 extends Manager {
     }
 
     /**
-     * Reads the member and adds new skills in order. The current names come from {@code skills}, falling back
+     * Reads the member and adds new skills in order. Names are matched without regard to case. The first spelling
+     * and position are kept, with existing skills first. The current names come from {@code skills}, falling back
      * to {@code custom_data.driver_skills} when no list is available. A name containing a comma cannot be
      * sent intact in the comma-separated update, so the method stops before PATCH in that case.
      *
@@ -207,16 +210,18 @@ public class TeamManagementManagerV5 extends Manager {
         } else {
             throw new APIException("Unexpected custom data. No skills were sent.");
         }
-        Set<String> names = currentSkills(member.get("skills"), custom.get("driver_skills"));
+        List<String> names = currentSkills(member.get("skills"), custom.get("driver_skills"));
         for (String skill : skills) {
             names.add(skill.trim());
         }
+        Set<String> seen = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        names.removeIf(name -> !seen.add(name));
         custom.addProperty("driver_skills", String.join(",", names));
         return custom;
     }
 
-    private static Set<String> currentSkills(JsonElement list, JsonElement previous) throws APIException {
-        Set<String> names = new LinkedHashSet<>();
+    private static List<String> currentSkills(JsonElement list, JsonElement previous) throws APIException {
+        List<String> names = new ArrayList<>();
         if (list != null && !list.isJsonNull()) {
             if (!list.isJsonArray()) {
                 throw new APIException("Expected a list of driver skills. No skills were sent.");

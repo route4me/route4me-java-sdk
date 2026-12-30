@@ -247,7 +247,7 @@ public class TeamManagementManagerV5Test {
                 + "'facility_ids':['FAC-1','FAC-2'],'vehicle_ids':['V1'],'optimization_profile_id':'OPT-1'}");
 
         TeamMember updated = manager.addSkillsToDriver(1002L, "driver@example.com",
-                new String[] {"Hazmat", " Forklift ", "Forklift"});
+                new String[] {"hazmat", " Forklift ", "Forklift"});
 
         assertEquals(2, http.requestCount());
         http.request(0).assertEndpoint("GET", HOST, USERS_EP + "/1002").assertNoBody().assertApiKeyAsBearer();
@@ -258,6 +258,18 @@ public class TeamManagementManagerV5Test {
         assertEquals(Arrays.asList("FAC-1", "FAC-2"), updated.getFacilityIds());
         assertEquals(Collections.singletonList("V1"), updated.getVehicleIds());
         assertEquals("OPT-1", updated.getOptimizationProfileId());
+    }
+
+    @Test
+    public void addSkillsKeepsFirstSpellingAndOrderAcrossExistingAndNewSkills() throws Exception {
+        TeamManagementManagerV5 manager = manager();
+        http.respond(200, json("{'member_email':'driver@example.com','vehicle_ids':[],'custom_data':{},"
+                + "'skills':['Towing','hazmat','Forklift','HAZMAT']}")).respondWithoutBody(204);
+
+        manager.addSkillsToDriver(1002L, new String[] {"Hazmat", "Rigging", "Liftgate", "RIGGING", "liftgate"});
+
+        http.request(1).assertEndpoint("PATCH", HOST, USERS_EP + "/1002")
+                .assertJson("custom_data.driver_skills", "Towing,hazmat,Forklift,Rigging,Liftgate");
     }
 
     @Test
