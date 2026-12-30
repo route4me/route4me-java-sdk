@@ -255,6 +255,42 @@ public class LocationManagerTest {
     }
 
     @Test
+    public void readsSingleLocationTypesInsideData() throws Exception {
+        LocationManager manager = manager();
+        String wrapped = "{\"data\":" + LOCATION_TYPE + "}";
+        http.respond(200, wrapped).respond(201, wrapped)
+                .respond(200, json("{'data':{'location_type_id':'LT-1','name':'Depot','is_child_type':0}}"));
+
+        LocationTypeResource type = manager.getLocationTypeById("LT-1");
+        assertEquals("Retail store", type.getDescription());
+        assertEquals(Boolean.FALSE, type.getIsParentType());
+        assertEquals(Boolean.TRUE, type.getIsChildType());
+        StoreLocationTypeRequest store = new StoreLocationTypeRequest();
+        store.setName(type.getName());
+        store.setIsParentType(type.getIsParentType());
+        store.setIsChildType(type.getIsChildType());
+        LocationTypeResource created = manager.createLocationType(store);
+        assertEquals("LT-1", created.getLocationTypeId());
+
+        store.setName("Depot");
+        LocationTypeResource updated = manager.updateLocationType(created.getLocationTypeId(), store);
+        http.request(2).assertEndpoint("PUT", HOST, LOCATIONS_EP + "/types/LT-1")
+                .assertJson("name", "Depot").assertJson("is_child_type", true);
+        assertEquals("Depot", updated.getName());
+        assertEquals(Boolean.FALSE, updated.getIsChildType());
+    }
+
+    @Test
+    public void singleLocationTypeHandlesMissingOrMalformedData() throws Exception {
+        LocationManager manager = manager();
+        http.respondWithoutBody(200).respond(200, json("{'data':null}")).respond(200, json("{'data':[]}"));
+
+        assertNull(manager.getLocationTypeById("LT-1"));
+        assertNull(manager.getLocationTypeById("LT-1"));
+        http.expectApiException(() -> manager.getLocationTypeById("LT-1"));
+    }
+
+    @Test
     public void getLocationTypesSendsTheFiltersInBrackets() throws Exception {
         LocationManager manager = manager();
         http.respondToAll(200, json("{'data':[]}"));

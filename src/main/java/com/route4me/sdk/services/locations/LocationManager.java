@@ -1,5 +1,7 @@
 package com.route4me.sdk.services.locations;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParseException;
 import com.route4me.sdk.AsyncJob;
 import com.route4me.sdk.Manager;
 import com.route4me.sdk.RequestMethod;
@@ -221,7 +223,7 @@ public class LocationManager extends Manager {
      */
     public LocationTypeResource getLocationTypeById(String locationTypeId) throws APIException {
         URIBuilder builder = v5Builder(LOCATION_TYPES_EP, locationTypeId);
-        return this.makeRequest(RequestMethod.GET, builder, (HttpEntity) null, LocationTypeResource.class);
+        return readLocationType(this.makeRequest(RequestMethod.GET, builder, (HttpEntity) null, JsonElement.class));
     }
 
     /**
@@ -236,7 +238,8 @@ public class LocationManager extends Manager {
     public LocationTypeResource createLocationType(StoreLocationTypeRequest request) throws APIException {
         checkLocationType(request);
         URIBuilder builder = v5Builder(LOCATION_TYPES_EP);
-        return this.makeRequest(RequestMethod.POST, builder, this.gson.toJson(request), LocationTypeResource.class);
+        return readLocationType(this.makeRequest(RequestMethod.POST, builder, this.gson.toJson(request),
+                JsonElement.class));
     }
 
     /**
@@ -255,7 +258,20 @@ public class LocationManager extends Manager {
             throws APIException {
         URIBuilder builder = v5Builder(LOCATION_TYPES_EP, locationTypeId);
         checkLocationType(request);
-        return this.makeRequest(RequestMethod.PUT, builder, this.gson.toJson(request), LocationTypeResource.class);
+        return readLocationType(this.makeRequest(RequestMethod.PUT, builder, this.gson.toJson(request),
+                JsonElement.class));
+    }
+
+    /** Reads a single type under {@code data}, accepting the flat response as well. */
+    private LocationTypeResource readLocationType(JsonElement reply) throws APIException {
+        if (reply != null && reply.isJsonObject() && reply.getAsJsonObject().has("data")) {
+            reply = reply.getAsJsonObject().get("data");
+        }
+        try {
+            return this.gson.fromJson(reply, LocationTypeResource.class);
+        } catch (JsonParseException | IllegalStateException ex) {
+            throw new APIException("Could not read the location type", ex);
+        }
     }
 
     /**
