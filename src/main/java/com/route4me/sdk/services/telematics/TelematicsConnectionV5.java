@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import lombok.Getter;
 
-/** A connection returned by {@link TelematicsManager#getTelematicsConnectionsV5()}. */
+/** A connection from the V5 list or {@link TelematicsManager#getTelematicsConnectionV5(String)}. */
 @Getter
 public class TelematicsConnectionV5 {
     /** The connection ID. */
@@ -23,14 +23,10 @@ public class TelematicsConnectionV5 {
     @SerializedName("vendor_id") private Long vendorId;
     /** The host at the vendor. */
     @SerializedName("host") private String host;
-    /** The vendor API key. */
-    @SerializedName("api_key") private String apiKey;
     /** The account identifier at the vendor. */
     @SerializedName("account_id") private String accountId;
     /** The vendor username. */
     @SerializedName("username") private String username;
-    /** The vendor password. */
-    @SerializedName("password") private String password;
     /** The token for selecting this connection. */
     @SerializedName("connection_token") private String connectionToken;
     /** Whether the connection is enabled. */
@@ -61,6 +57,10 @@ public class TelematicsConnectionV5 {
     @SerializedName("connection_status") private Boolean connectionStatus;
     /** The connection status message. */
     @SerializedName("connection_message") private String connectionMessage;
+    /** The connection state code, read as text. */
+    @SerializedName("connection_state") private String connectionState;
+    /** The display label for the connection state. */
+    @SerializedName("connection_state_label") private String connectionStateLabel;
     /** Custom connection data. */
     @SerializedName("metadata")
     @JsonAdapter(TelematicsConnection.MetadataAdapter.class)

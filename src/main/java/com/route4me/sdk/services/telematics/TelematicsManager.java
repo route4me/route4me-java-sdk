@@ -121,38 +121,34 @@ public class TelematicsManager extends Manager {
     }
 
     /**
-     * Lists the authenticated member's V5 telematics connections with the server's default pagination.
+     * Lists all enabled telematics connections for the authenticated member with
+     * {@code GET /modules/api/v5.0/telematics/connections}. The list is not paginated.
+     * Use {@link #getTelematicsConnectionV5(String)} to look up a single connection by token.
      *
-     * @return the connections on the default page
+     * @return the enabled connections
      * @throws APIException if the request fails or the response cannot be parsed
      */
     public TelematicsConnectionV5[] getTelematicsConnectionsV5() throws APIException {
-        return getTelematicsConnectionsV5(null, null, null);
+        URIBuilder builder = v5Builder(TELEMATICS_CONNECTIONS_V5);
+        return makeRequest(RequestMethod.GET, builder, "", TelematicsConnectionV5[].class);
     }
 
     /**
-     * Lists the authenticated member's connections with {@code GET /modules/api/v5.0/telematics/connections}.
+     * Gets a single telematics connection with
+     * {@code GET /modules/api/v5.0/telematics/connections?connection_token=...}.
      *
-     * @param connectionToken the optional token of a particular connection
-     * @param page the page number, starting at 1, or {@code null} for the server default
-     * @param perPage the number of connections per page, from 1 to 100, or {@code null} for the server default
-     * @return the matching connections on the requested page
-     * @throws IllegalArgumentException if either pagination value is outside its range
-     * @throws APIException if the request fails or the response cannot be parsed
+     * @param connectionToken the token of the connection to retrieve
+     * @return the matching connection
+     * @throws IllegalArgumentException if the token is null or blank
+     * @throws APIException if the token is unknown (HTTP 404), the request fails or the response cannot be parsed
      */
-    public TelematicsConnectionV5[] getTelematicsConnectionsV5(String connectionToken, Integer page, Integer perPage)
-            throws APIException {
-        if (page != null && page < 1) {
-            throw new IllegalArgumentException("page must be at least 1");
-        }
-        if (perPage != null && (perPage < 1 || perPage > 100)) {
-            throw new IllegalArgumentException("per_page must be between 1 and 100");
+    public TelematicsConnectionV5 getTelematicsConnectionV5(String connectionToken) throws APIException {
+        if (connectionToken == null || connectionToken.trim().isEmpty()) {
+            throw new IllegalArgumentException("The connection token is required");
         }
         URIBuilder builder = v5Builder(TELEMATICS_CONNECTIONS_V5);
-        setIfPresent(builder, "connection_token", connectionToken);
-        setIfPresent(builder, "page", page);
-        setIfPresent(builder, "per_page", perPage);
-        return makeRequest(RequestMethod.GET, builder, "", TelematicsConnectionV5[].class);
+        builder.setParameter("connection_token", connectionToken);
+        return makeRequest(RequestMethod.GET, builder, "", TelematicsConnectionV5.class);
     }
 
     /**
