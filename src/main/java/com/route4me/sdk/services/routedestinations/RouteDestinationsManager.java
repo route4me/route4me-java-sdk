@@ -7,12 +7,13 @@ import org.apache.http.HttpEntity;
 import org.apache.http.client.utils.URIBuilder;
 
 /**
- * Reads the destinations (stops) of routes, with their computed times and columns, through the V5 API
- * ({@code https://wh.route4me.com/modules/api/v5.0/route-destinations}).
+ * Reads route destinations (stops), their computed times and columns, and deletes individual stops
+ * through the V5 API.
  */
 public class RouteDestinationsManager extends Manager {
 
     private static final String ROUTE_DESTINATIONS_EP = V5_BASE + "/route-destinations";
+    private static final String ORIGINAL_DESTINATION_EP = V5_BASE + "/destinations/original/";
     private static final String COLUMNS_EP = ROUTE_DESTINATIONS_EP + "/columns";
     private static final String SORTING_EP = ROUTE_DESTINATIONS_EP + "/sorting";
     private static final String LIST_EP = ROUTE_DESTINATIONS_EP + "/list";
@@ -51,6 +52,28 @@ public class RouteDestinationsManager extends Manager {
     public RouteDestinationResource getDestination(String id) throws APIException {
         URIBuilder builder = v5Builder(ROUTE_DESTINATIONS_EP, id);
         return this.makeRequest(RequestMethod.GET, builder, (HttpEntity) null, RouteDestinationResource.class);
+    }
+
+    /**
+     * Deletes one route destination with {@code DELETE /modules/api/v5.0/destinations/original/}.
+     * The destination ID goes in the {@code route_destination_id} query parameter.
+     *
+     * <p>Check {@code getDeleted()} on the result to confirm deletion. For an unknown or inaccessible stop,
+     * the API returns HTTP 200 with {@code deleted} set to {@code false} and this method throws no exception.
+     * A locked route returns HTTP 403 and a depot returns HTTP 409. Both cause an {@link APIException}.
+     *
+     * @param routeDestinationId the positive ID of the stop to remove
+     * @return the deletion result, or {@code null} for an empty response
+     * @throws IllegalArgumentException if the ID is zero or negative
+     * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
+     */
+    public DeleteDestinationResponse deleteDestination(long routeDestinationId) throws APIException {
+        if (routeDestinationId <= 0) {
+            throw new IllegalArgumentException("The route destination ID must be positive");
+        }
+        URIBuilder builder = v5Builder(ORIGINAL_DESTINATION_EP);
+        builder.setParameter("route_destination_id", Long.toString(routeDestinationId));
+        return this.makeRequest(RequestMethod.DELETE, builder, (HttpEntity) null, DeleteDestinationResponse.class);
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.route4me.sdk.services.routedestinations;
 
+import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.testsupport.MockHttp;
 import org.junit.Rule;
 import org.junit.Test;
@@ -42,6 +43,65 @@ public class RouteDestinationsManagerTest {
         GetDestinationsRequest request = new GetDestinationsRequest();
         request.setFilters(filters);
         return request;
+    }
+
+    @Test
+    public void deleteDestinationUsesTheOriginalEndpointAndReadsTheDeletionResult() throws Exception {
+        RouteDestinationsManager manager = manager();
+        http.respond(200, json("{'deleted':true,'route_destination_id':3000000002,"
+                + "'destination_uuid':'C0FFEE0000000000000000000000000A'}"));
+
+        DeleteDestinationResponse result = manager.deleteDestination(LARGE_ID);
+
+        http.request().assertEndpoint("DELETE", HOST, "/modules/api/v5.0/destinations/original/")
+                .assertApiKeyAsBearer().assertQuery("route_destination_id", "3000000002").assertNoBody();
+        assertEquals(1, http.request().getQueryParameters().size());
+        assertEquals(Boolean.TRUE, result.getDeleted());
+        assertEquals(Long.valueOf(LARGE_ID), result.getRouteDestinationId());
+        assertEquals("C0FFEE0000000000000000000000000A", result.getDestinationUuid());
+    }
+
+    @Test
+    public void deleteDestinationRejectsInvalidIdsBeforeSending() {
+        RouteDestinationsManager manager = manager();
+        http.expectThrows(IllegalArgumentException.class, () -> manager.deleteDestination(0));
+        http.expectThrows(IllegalArgumentException.class, () -> manager.deleteDestination(-1));
+        http.assertNoRequests();
+    }
+
+    @Test
+    public void deleteDestinationReportsFalseForAnUnknownOrInaccessibleStop() throws Exception {
+        RouteDestinationsManager manager = manager();
+        http.respond(200, json("{'deleted':false,'route_destination_id':3000000002,"
+                + "'destination_uuid':'C0FFEE0000000000000000000000000A'}"));
+
+        DeleteDestinationResponse result = manager.deleteDestination(LARGE_ID);
+
+        assertEquals(Boolean.FALSE, result.getDeleted());
+        assertEquals(Long.valueOf(LARGE_ID), result.getRouteDestinationId());
+        http.request().assertMethod("DELETE").assertQuery("route_destination_id", "3000000002");
+    }
+
+    @Test
+    public void deleteDestinationPropagatesForbiddenForALockedRoute() {
+        RouteDestinationsManager manager = manager();
+        http.respond(403, json("{'status':false,'code':403,'errors':['The route is locked']}"));
+        APIException error = http.expectApiException(() -> manager.deleteDestination(LARGE_ID));
+        assertEquals(403, error.getStatusCode());
+        assertEquals("DELETE", error.getMethod());
+        assertEquals(Collections.singletonList("The route is locked"), error.getErrors());
+        http.request().assertEndpoint("DELETE", HOST, "/modules/api/v5.0/destinations/original/");
+    }
+
+    @Test
+    public void deleteDestinationPropagatesConflictForADepot() {
+        RouteDestinationsManager manager = manager();
+        http.respondWithoutBody(409);
+        APIException error = http.expectApiException(() -> manager.deleteDestination(LARGE_ID));
+        assertEquals(409, error.getStatusCode());
+        assertEquals("DELETE", error.getMethod());
+        http.request().assertEndpoint("DELETE", HOST, "/modules/api/v5.0/destinations/original/")
+                .assertQuery("route_destination_id", "3000000002");
     }
 
     @Test

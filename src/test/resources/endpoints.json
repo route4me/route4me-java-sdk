@@ -464,6 +464,11 @@
   {
    "method": "DELETE",
    "host": "wh.route4me.com",
+   "path": "/modules/api/v5.0/destinations/original/"
+  },
+  {
+   "method": "DELETE",
+   "host": "wh.route4me.com",
    "path": "/modules/api/v5.0/entity-types/affiliation-types/{}"
   },
   {
