@@ -133,7 +133,10 @@ jobs:
 
           # Pass prompt file to Gemini (read from stdin or file if supported)
           # If Gemini CLI doesn't support file input, we'll use the file content
-          gemini "$(cat gemini_prompt.txt)" > gemini_output.txt 2>&1
+          # Without a trusted folder the CLI exits with code 55. Run it in an empty one, so that
+          # Gemini settings in the pull request are not loaded next to the API key.
+          PROMPT="$(cat gemini_prompt.txt)"
+          (cd "$(mktemp -d)" && GEMINI_CLI_TRUST_WORKSPACE=true gemini "$PROMPT") > gemini_output.txt 2>&1
           GEMINI_EXIT_CODE=$?
 
           echo "Gemini CLI exit code: $GEMINI_EXIT_CODE"
