@@ -1,6 +1,7 @@
 package com.route4me.sdk.services.users;
 import com.google.gson.annotations.SerializedName;
 import lombok.Data;
+import java.util.List;
 import java.util.Map;
 /** A team member, as the V5 team API returns it. */
 @Data
@@ -24,4 +25,10 @@ public class TeamMember {
     @SerializedName("member_zipcode") private String memberZipcode;
     /** The user's custom data ({@code custom_data}). */
     @SerializedName("custom_data") private Map<String, String> customData;
+    /** IDs of facilities assigned to the member ({@code facility_ids}). */
+    @SerializedName("facility_ids") private List<String> facilityIds;
+    /** IDs of vehicles assigned to the member ({@code vehicle_ids}). */
+    @SerializedName("vehicle_ids") private List<String> vehicleIds;
+    /** ID of the assigned optimization profile ({@code optimization_profile_id}). */
+    @SerializedName("optimization_profile_id") private String optimizationProfileId;
 }

@@ -2,6 +2,7 @@ package com.route4me.sdk.services.users;
 import com.google.gson.annotations.SerializedName;
 import lombok.Data;
 import lombok.ToString;
+import java.util.List;
 import java.util.Map;
 /**
  * A team member to create or update, the body of {@link TeamManagementManagerV5#createTeamMember(TeamMemberRequest)}
@@ -51,4 +52,10 @@ public class TeamMemberRequest {
      * commas, as the C# SDK ({@code AddSkillsToDriver}) sends them.
      */
     @SerializedName("custom_data") private Map<String, String> customData;
+    /** IDs of facilities assigned to the member ({@code facility_ids}). */
+    @SerializedName("facility_ids") private List<String> facilityIds;
+    /** IDs of vehicles assigned to the member ({@code vehicle_ids}). */
+    @SerializedName("vehicle_ids") private List<String> vehicleIds;
+    /** ID of the assigned optimization profile ({@code optimization_profile_id}). */
+    @SerializedName("optimization_profile_id") private String optimizationProfileId;
 }

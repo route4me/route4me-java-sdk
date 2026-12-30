@@ -3,11 +3,12 @@ package com.route4me.sdk.examples.users;
 import com.route4me.sdk.examples.utils.ExampleInput;
 import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.services.users.TeamManagementManagerV5;
-import com.route4me.sdk.services.users.TeamMember;
+import java.io.IOException;
 
 /**
- * Assigns skills to a driver with {@link TeamManagementManagerV5#addSkillsToDriver(long, String, String[])}.
- * Set {@code MEMBER_ID} to a driver of a test account. The example updates the driver's custom data.
+ * Adds skills to a driver with {@link TeamManagementManagerV5#addSkillsToDriver(long, String[])}.
+ * Set {@code MEMBER_ID} to a driver of a test account. The helper reads the member before PATCH and
+ * keeps the existing skills, other custom data, facilities, vehicles and optimization profile.
  */
 public class AddSkillsToDriverV5 {
     public static void main(String[] args) {
@@ -17,25 +18,18 @@ public class AddSkillsToDriverV5 {
             return;
         }
         Long driverId = ExampleInput.toLong("MEMBER_ID", memberId);
-        if (driverId == null) {
+        if (driverId == null || driverId <= 0) {
             return;
         }
         String apiKey = System.getenv("R4M_API_KEY");
-        TeamManagementManagerV5 manager = new TeamManagementManagerV5(apiKey);
-        try {
-            TeamMember driver = manager.getTeamMemberById(driverId);
-            if (driver == null || driver.getMemberEmail() == null || driver.getMemberEmail().isEmpty()) {
-                System.err.println("The driver lookup returned no email address. No skills were sent.");
-                return;
-            }
-            TeamMember updated = manager.addSkillsToDriver(driverId, driver.getMemberEmail(),
-                    new String[] {"Forklift", "Hazmat"});
-            if (updated == null) {
-                System.out.println("Driver skills updated.");
-            } else {
-                System.out.println("Custom data: " + updated.getCustomData());
-            }
-        } catch (APIException e) {
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            System.err.println("Set R4M_API_KEY for the test account.");
+            return;
+        }
+        try (TeamManagementManagerV5 manager = new TeamManagementManagerV5(apiKey)) {
+            manager.addSkillsToDriver(driverId, new String[] {"Forklift", "Hazmat"});
+            System.out.println("Driver skills update sent.");
+        } catch (APIException | IOException e) {
             e.printStackTrace();
         }
     }

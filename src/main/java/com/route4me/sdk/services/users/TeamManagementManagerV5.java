@@ -1,13 +1,15 @@
 package com.route4me.sdk.services.users;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.route4me.sdk.AsyncJob;
 import com.route4me.sdk.Manager;
 import com.route4me.sdk.RequestMethod;
 import com.route4me.sdk.exception.APIException;
 import org.apache.http.HttpEntity;
 
-import java.util.Collections;
-import java.util.StringJoiner;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /** Manages the members of the team through the V5 API ({@code https://wh.route4me.com/modules/api/v5.0/team}). */
 public class TeamManagementManagerV5 extends Manager {
@@ -97,6 +99,8 @@ public class TeamManagementManagerV5 extends Manager {
     /**
      * Updates a team member: {@code PATCH https://wh.route4me.com/modules/api/v5.0/team/users/{userId}}, with the
      * request as the JSON body. The spec and the C# SDK ({@code UpdateTeamMember}) send {@code PATCH}.
+     * The API replaces {@code custom_data} in full and can clear {@code facility_ids}, {@code vehicle_ids}
+     * and {@code optimization_profile_id} when omitted. Include the current values to keep them.
      *
      * @param userId the member ID
      * @param request the new values; the spec requires {@code member_email}
@@ -113,31 +117,98 @@ public class TeamManagementManagerV5 extends Manager {
     }
 
     /**
-     * Assigns skills to a driver in one team-member update. The supplied names are sent in order
-     * as the comma-separated value of {@code custom_data.driver_skills}.
+     * Adds skills as in {@link #addSkillsToDriver(long, String[])}, checking the email against the lookup
+     * before updating the member.
      *
      * @param userId the driver's member ID
      * @param memberEmail the driver's current email address, required by the update endpoint
-     * @param skills the skill names to assign
+     * @param skills the skill names to add, without commas
      * @return the updated member, or {@code null} if the response has no member
-     * @throws IllegalArgumentException if the email, skills array, or any skill name is null or empty
-     * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed
+     * @throws IllegalArgumentException for a blank email, missing skills or a blank or comma-containing skill
+     * @throws APIException if the email differs, the lookup is incomplete or a request fails
      */
     public TeamMember addSkillsToDriver(long userId, String memberEmail, String[] skills) throws APIException {
+        if (memberEmail == null || memberEmail.trim().isEmpty()) {
+            throw new IllegalArgumentException("The driver's email is required");
+        }
+        return mergeDriverSkills(userId, memberEmail, skills);
+    }
+
+    /**
+     * Reads the member, then appends new names to the comma-separated {@code driver_skills} in order.
+     * PATCH replaces all custom data and can clear omitted assignments. The update sends the full custom data
+     * and the current facilities, vehicles and optimization profile. Avoid concurrent changes between requests.
+     *
+     * @param userId the driver's member ID
+     * @param skills the skill names to add, without commas
+     * @return the updated member, or {@code null} if the update response has no member
+     * @throws IllegalArgumentException if a skill is blank, contains a comma or no skills are given
+     * @throws APIException if the lookup is incomplete or a request fails
+     */
+    public TeamMember addSkillsToDriver(long userId, String[] skills) throws APIException {
+        return mergeDriverSkills(userId, null, skills);
+    }
+
+    private TeamMember mergeDriverSkills(long userId, String expectedEmail, String[] skills) throws APIException {
         if (skills == null || skills.length == 0) {
             throw new IllegalArgumentException("Supply at least one driver skill");
         }
-        StringJoiner names = new StringJoiner(",");
         for (String skill : skills) {
-            if (skill == null || skill.isEmpty()) {
-                throw new IllegalArgumentException("Each driver skill needs a name");
+            if (skill == null || skill.trim().isEmpty() || skill.indexOf(',') >= 0
+                    || skill.chars().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c))) {
+                throw new IllegalArgumentException("Each skill needs a nonblank name without commas");
             }
-            names.add(skill);
         }
-        TeamMemberRequest request = new TeamMemberRequest();
-        request.setMemberEmail(memberEmail);
-        request.setCustomData(Collections.singletonMap("driver_skills", names.toString()));
-        return updateTeamMember(userId, request);
+
+        // Keep the original JSON types, including nulls and numeric values that a Map<String, String> would lose.
+        JsonObject member = this.makeRequest(RequestMethod.GET, v5Builder(TEAM_USERS_EP, userId),
+                (HttpEntity) null, JsonObject.class);
+        if (member == null || !member.has("custom_data") || !member.has("facility_ids")
+                || !member.has("vehicle_ids") || !member.has("optimization_profile_id")) {
+            throw new APIException("Missing member data or assignments. No skills were sent.");
+        }
+        JsonElement email = member.get("member_email");
+        if (email == null || !email.isJsonPrimitive() || !email.getAsJsonPrimitive().isString()
+                || email.getAsString().trim().isEmpty()
+                || (expectedEmail != null && !expectedEmail.equalsIgnoreCase(email.getAsString()))) {
+            throw new APIException("Missing or mismatched member email. No skills were sent.");
+        }
+        JsonObject request = new JsonObject();
+        request.add("member_email", email);
+        request.add("custom_data", withSkills(member.get("custom_data"), skills));
+        request.add("facility_ids", member.get("facility_ids"));
+        request.add("vehicle_ids", member.get("vehicle_ids"));
+        request.add("optimization_profile_id", member.get("optimization_profile_id"));
+        return this.makeRequest(RequestMethod.PATCH, v5Builder(TEAM_USERS_EP, userId), request.toString(),
+                TeamMember.class);
+    }
+
+    private static JsonObject withSkills(JsonElement data, String[] skills) throws APIException {
+        JsonObject custom;
+        if (data.isJsonObject()) {
+            custom = data.getAsJsonObject();
+        } else if (data.isJsonNull() || (data.isJsonArray() && data.getAsJsonArray().size() == 0)) {
+            custom = new JsonObject();
+        } else {
+            throw new APIException("Unexpected custom data. No skills were sent.");
+        }
+        Set<String> names = new LinkedHashSet<>();
+        JsonElement previous = custom.get("driver_skills");
+        if (previous != null && !previous.isJsonNull()) {
+            if (!previous.isJsonPrimitive() || !previous.getAsJsonPrimitive().isString()) {
+                throw new APIException("Expected comma-separated driver skills. No skills were sent.");
+            }
+            for (String name : previous.getAsString().split(",")) {
+                if (!name.trim().isEmpty()) {
+                    names.add(name.trim());
+                }
+            }
+        }
+        for (String skill : skills) {
+            names.add(skill.trim());
+        }
+        custom.addProperty("driver_skills", String.join(",", names));
+        return custom;
     }
 
     /**
