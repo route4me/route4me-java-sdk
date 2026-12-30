@@ -1,5 +1,6 @@
 package com.route4me.sdk.services.routing;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
@@ -158,6 +159,7 @@ public class RoutingManager extends Manager {
      * {@code show_directions} flags go in the query; the parameters and addresses go in the
      * JSON body.
      * To link an existing order, include an {@link Address} with its {@code order_id} set in the addresses.
+     * If the API refuses an address or order, it returns HTTP 409 and sets the optimization to state 5 (Error).
      *
      * @param parameters the optimization, with its problem ID set
      * @return the updated optimization
@@ -170,13 +172,13 @@ public class RoutingManager extends Manager {
 
     /**
      * Updates one destination of an optimization: {@code PUT /api.v4/optimization_problem.php}, with
-     * {@code optimization_problem_id} and {@code route_destination_id} in the query and the address fields directly
-     * in the JSON body, without an {@code addresses} wrapper. The explicit IDs select the destination; any
-     * {@code route_id}, {@code optimization_problem_id} and {@code route_destination_id} fields of {@code address}
-     * are omitted from the body. The supplied address is not changed.
+     * {@code optimization_problem_id} in the query. The JSON body contains one entry in {@code addresses} with
+     * the given {@code route_destination_id} and the new values. The method ignores the route, optimization
+     * and destination IDs on the supplied address and leaves it unchanged.
      *
      * <p>Like {@link #updateOptimization}, this returns the optimization response, including all returned addresses,
      * so callers can inspect the optimization state as well as the updated destination.
+     * If the API refuses an address or order, it returns HTTP 409 and sets the optimization to state 5 (Error).
      *
      * @param optimizationProblemId the nonblank optimization ID
      * @param routeDestinationId the positive ID of the destination in that optimization
@@ -197,11 +199,14 @@ public class RoutingManager extends Manager {
         requireRequest(address);
         URIBuilder builder = Manager.defaultBuilder(OPTIMIZATION_EP);
         builder.setParameter("optimization_problem_id", optimizationProblemId);
-        builder.setParameter("route_destination_id", routeDestinationId.toString());
-        JsonObject body = this.gson.toJsonTree(address).getAsJsonObject();
-        body.remove("route_id");
-        body.remove("optimization_problem_id");
-        body.remove("route_destination_id");
+        JsonObject destination = this.gson.toJsonTree(address).getAsJsonObject();
+        destination.remove("route_id");
+        destination.remove("optimization_problem_id");
+        destination.addProperty("route_destination_id", routeDestinationId);
+        JsonArray addresses = new JsonArray();
+        addresses.add(destination);
+        JsonObject body = new JsonObject();
+        body.add("addresses", addresses);
         return this.makeJSONRequest(RequestMethod.PUT, builder, body, DataObject.class);
     }
 

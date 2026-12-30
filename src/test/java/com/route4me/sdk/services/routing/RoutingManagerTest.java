@@ -237,7 +237,7 @@ public class RoutingManagerTest {
     }
 
     @Test
-    public void updateOptimizationDestinationSendsExplicitIdsAndAFlatAddressBody() throws Exception {
+    public void updateOptimizationDestinationSendsOneAddressWithTheExplicitDestinationId() throws Exception {
         RoutingManager manager = manager();
         http.respondWithFixture(200, "optimization.json");
         Address address = new Address();
@@ -253,14 +253,17 @@ public class RoutingManagerTest {
 
         http.request().assertEndpoint("PUT", API, OPTIMIZATION_EP).assertApiKeyInQuery()
                 .assertQuery("optimization_problem_id", "OPT-1")
-                .assertQuery("route_destination_id", "5002")
+                .assertNoQuery("route_destination_id")
                 .assertNoQuery("route_id")
                 .assertContentType("application/json")
-                .assertJson("first_name", "Updated")
-                .assertJson("last_name", "Recipient")
-                .assertJson("is_depot", false)
-                .assertJson("time", 0)
-                .assertJsonLacks("addresses", "route_id", "optimization_problem_id", "route_destination_id");
+                .assertJson("addresses[0].route_destination_id", 5002)
+                .assertJson("addresses[0].first_name", "Updated")
+                .assertJson("addresses[0].last_name", "Recipient")
+                .assertJson("addresses[0].is_depot", false)
+                .assertJson("addresses[0].time", 0)
+                .assertJsonLacks("addresses[0].route_id", "addresses[0].optimization_problem_id");
+        assertEquals(Collections.singleton("addresses"), http.request().jsonKeys());
+        assertEquals(1, http.request().json().getAsJsonArray("addresses").size());
         assertEquals("OTHER-ROUTE", address.getRouteId());
         assertEquals("OTHER-OPTIMIZATION", address.getOptimizationProblemId());
         assertEquals(Long.valueOf(9999L), address.getRouteDestinationId());
@@ -302,16 +305,32 @@ public class RoutingManagerTest {
     }
 
     @Test
-    public void updateOptimizationDestinationPreservesApiErrors() {
+    public void updateOptimizationDestinationPreservesConflictStatusAndErrors() {
         RoutingManager manager = manager();
-        http.respond(400, json("{'errors':['Destination does not belong to this optimization']}"));
+        http.respond(409, json("{'state':5,'errors':['Destination does not belong to this optimization']}"));
 
         APIException error = http.expectApiException(
                 () -> manager.updateOptimizationDestination("OPT-1", 5002L, new Address()));
 
-        assertEquals(400, error.getStatusCode());
+        assertEquals(409, error.getStatusCode());
         assertEquals("PUT", error.getMethod());
         assertEquals(Collections.singletonList("Destination does not belong to this optimization"), error.getErrors());
+        assertTrue(error.getResponseBody().contains("\"state\":5"));
+    }
+
+    @Test
+    public void updateOptimizationDestinationSendsALargeIdWhenTheAddressHasNone() throws Exception {
+        RoutingManager manager = manager();
+        http.respond(200, json("{'optimization_problem_id':'OPT-1','state':4}"));
+        Address address = new Address();
+        address.setFirstName("Updated");
+
+        manager.updateOptimizationDestination("OPT-1", 3000000002L, address);
+
+        http.request().assertNoQuery("route_destination_id")
+                .assertJson("addresses[0].route_destination_id", 3000000002L)
+                .assertJson("addresses[0].first_name", "Updated");
+        assertNull(address.getRouteDestinationId());
     }
 
     @Test

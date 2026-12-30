@@ -11,7 +11,8 @@ import java.io.IOException;
  * Updates one existing optimization destination with {@link RoutingManager#updateOptimizationDestination}.
  * Uses {@code R4M_API_KEY}, the optimization ID from the first argument or {@code OPTIMIZATION_PROBLEM_ID}, and
  * the destination ID from the second argument or {@code ROUTE_DESTINATION_ID}. Choose IDs from a test account:
- * the example changes the recipient name of that destination.
+ * the example changes the recipient name of that destination. If the API refuses the address, it returns
+ * HTTP 409 and sets the optimization to state 5 (Error).
  */
 public class UpdateOptimizationDestination {
     public static void main(String[] args) {

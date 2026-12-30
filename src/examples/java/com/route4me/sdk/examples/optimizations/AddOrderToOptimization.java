@@ -13,7 +13,8 @@ import java.util.Collections;
  * Links an existing order to an existing optimization with {@link RoutingManager#updateOptimization}. Uses
  * {@code R4M_API_KEY}, the optimization ID from the first argument or {@code OPTIMIZATION_PROBLEM_ID}, and the
  * numeric order ID from the second argument or {@code ORDER_ID}. Choose IDs from a test account: the example
- * adds the order to that optimization.
+ * adds the order to that optimization. If the API refuses the order, it returns HTTP 409 and sets the
+ * optimization to state 5 (Error).
  */
 public class AddOrderToOptimization {
     public static void main(String[] args) {
