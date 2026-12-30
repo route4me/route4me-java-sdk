@@ -25,11 +25,11 @@ jobs:
       # 2. Get changed Java files and generate diff
       - name: Get changed files and diff
         id: changed
+        env:
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          BASE_BRANCH="${{ github.event.pull_request.base.ref }}"
-          BASE_SHA="${{ github.event.pull_request.base.sha }}"
-          HEAD_SHA="${{ github.event.pull_request.head.sha }}"
-
           echo "Base branch: $BASE_BRANCH"
           echo "Base SHA: $BASE_SHA"
           echo "Head SHA: $HEAD_SHA"
@@ -104,10 +104,9 @@ jobs:
         if: steps.changed.outputs.has_changes == 'true' && steps.changed.outputs.diff_file != ''
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DIFF_FILE: ${{ steps.changed.outputs.diff_file }}
+          CHANGED_FILES: ${{ steps.changed.outputs.changed_files }}
         run: |
-          DIFF_FILE="${{ steps.changed.outputs.diff_file }}"
-          CHANGED_FILES="${{ steps.changed.outputs.changed_files }}"
-
           if [ ! -f "$DIFF_FILE" ] || [ ! -s "$DIFF_FILE" ]; then
             echo "ERROR: Diff file not found or empty"
             echo "output_file=" >> $GITHUB_OUTPUT
@@ -166,12 +165,16 @@ jobs:
       - name: Comment on PR with Gemini Findings
         if: steps.changed.outputs.changed_files != '' && steps.gemini.outputs.output_file != ''
         uses: actions/github-script@v7
+        env:
+          OUTPUT_FILE: ${{ steps.gemini.outputs.output_file }}
+          EXIT_CODE: ${{ steps.gemini.outputs.exit_code }}
+          CHANGED_FILES: ${{ steps.changed.outputs.changed_files }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const fs = require('fs');
-            const outputFile = '${{ steps.gemini.outputs.output_file }}';
-            const exitCode = '${{ steps.gemini.outputs.exit_code }}';
+            const outputFile = process.env.OUTPUT_FILE;
+            const exitCode = process.env.EXIT_CODE;
 
             let analysisOutput = '';
             let statusIcon = '[OK]';
@@ -194,7 +197,7 @@ jobs:
             }
 
             // Format files as bullet point list
-            const changedFiles = '${{ steps.changed.outputs.changed_files }}';
+            const changedFiles = process.env.CHANGED_FILES;
             const filesList = changedFiles
               .split(' ')
               .filter(file => file.trim())
