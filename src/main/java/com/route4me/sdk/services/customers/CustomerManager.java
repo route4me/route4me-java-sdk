@@ -86,7 +86,9 @@ public class CustomerManager extends Manager {
     /**
      * Updates a customer: {@code PUT https://wh.route4me.com/modules/api/v5.0/customers/{customerId}}, with the request
      * as the JSON body. The API removes all facility links if the request omits {@code facility_ids}. To preserve
-     * them, read the customer with {@link #getCustomerById(String)} and include the current list in the request.
+     * them, call {@link #getCustomerById(String)} and send the {@code facility_id} of each entry in
+     * {@code facilities}. The separate {@code facility_ids} list in the response can be out of date
+     * after changes through the facilities API.
      *
      * @param customerId the customer ID
      * @param request the new values of the customer
