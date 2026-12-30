@@ -497,6 +497,33 @@ public class ManagerTest {
     }
 
     @Test
+    public void nullStringBodyWithClassSendsNoBodyAndParsesTheResponse() throws Exception {
+        TestManager manager = manager();
+        http.respond(200, json("{'route_id':'R1'}"));
+
+        Reply reply = manager.makeRequest(RequestMethod.GET, builder(), (String) null, Reply.class);
+
+        assertEquals("R1", reply.routeId);
+        http.request().assertMethod("GET").assertNoBody();
+        assertNull(http.request().header("Content-Type"));
+    }
+
+    @Test
+    public void nullStringBodyWithTypeSendsNoBodyAndParsesTheResponse() throws Exception {
+        TestManager manager = manager();
+        Type listOfReplies = new TypeToken<ArrayList<Reply>>() {
+        }.getType();
+        http.respond(200, json("[{'route_id':'R1'}]"));
+
+        List<Reply> replies = manager.makeRequest(RequestMethod.DELETE, builder(), (String) null, listOfReplies);
+
+        assertEquals(1, replies.size());
+        assertEquals("R1", replies.get(0).routeId);
+        http.request().assertMethod("DELETE").assertNoBody();
+        assertNull(http.request().header("Content-Type"));
+    }
+
+    @Test
     public void stringBodyIsSentUnchangedAndEmptyStringMeansNoBody() throws Exception {
         TestManager manager = manager();
         http.respond(200, "{}").respond(200, "{}");
