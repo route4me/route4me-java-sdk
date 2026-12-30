@@ -8,7 +8,8 @@ import java.io.IOException;
 
 /**
  * Renames a customer with {@link CustomerManager#updateCustomer}. Set {@code CUSTOMER_ID} to a test customer and
- * {@code CUSTOMER_NAME} to its new name. The request sends only the name.
+ * {@code CUSTOMER_NAME} to its new name. Omitting {@code facility_ids} from the update removes every facility
+ * link. Read the current IDs first and skip the rename if the lookup did not return them.
  */
 public class UpdateCustomer {
     public static void main(String[] args) {
@@ -26,8 +27,13 @@ public class UpdateCustomer {
     }
 
     static String rename(CustomerManager manager, String customerId, String name) throws APIException {
+        CustomerResource current = manager.getCustomerById(customerId);
+        if (current == null || current.getFacilityIds() == null) {
+            return "Customer unchanged because the lookup did not return facility IDs.";
+        }
         CustomerStoreRequest request = new CustomerStoreRequest();
         request.setName(name);
+        request.setFacilityIds(current.getFacilityIds());
         CustomerResource result = manager.updateCustomer(customerId, request);
         return result == null ? "No customer details were returned." : "Updated customer: " + result.getName();
     }
