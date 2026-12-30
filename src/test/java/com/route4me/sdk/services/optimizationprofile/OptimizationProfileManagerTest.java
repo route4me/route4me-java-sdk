@@ -90,6 +90,64 @@ public class OptimizationProfileManagerTest {
     }
 
     @Test
+    public void readsProfilesInsideDataOnGetAndCreate() throws Exception {
+        OptimizationProfileManager manager = manager();
+        String wrapped = "{\"data\":" + PROFILE + "}";
+        http.respond(200, wrapped).respond(201, wrapped);
+
+        OptimizationProfile profile = manager.getOptimizationProfileById("PROF-1");
+        assertEquals("Default", profile.getProfileName());
+        assertTrue(profile.getIsDefault());
+        assertEquals(Integer.valueOf(40), profile.getMaxStopsCount());
+        assertEquals("PROF-1", manager.createOptimizationProfile(createRequest()).getOptimizationProfileId());
+    }
+
+    @Test
+    public void handlesMissingAndMalformedProfileData() throws Exception {
+        OptimizationProfileManager manager = manager();
+        http.respond(200, json("{'data':null}")).respond(200, json("{'data':[]}"));
+
+        assertNull(manager.getOptimizationProfileById("PROF-1"));
+        http.expectApiException(() -> manager.getOptimizationProfileById("PROF-1"));
+    }
+
+    @Test
+    public void readsOtherProfileFieldsWhenBundlingByFieldName() throws Exception {
+        OptimizationProfileManager manager = manager();
+        http.respond(200, json("{'data':{'optimization_profile_id':'PROF-1','bundling_settings_mode':3,"
+                + "'bundling_settings_mode_params':['customer_po'],'max_stops_count':25}}"));
+
+        OptimizationProfile profile = manager.getOptimizationProfileById("PROF-1");
+
+        assertEquals("PROF-1", profile.getOptimizationProfileId());
+        assertEquals(Integer.valueOf(3), profile.getBundlingSettingsMode());
+        assertNull(profile.getBundlingSettingsModeParams());
+        assertEquals(Integer.valueOf(25), profile.getMaxStopsCount());
+    }
+
+    @Test
+    public void keepsNumericAndQuotedNumericBundlingParameters() throws Exception {
+        OptimizationProfileManager manager = manager();
+        http.respond(200, json("{'data':{'bundling_settings_mode_params':[7,12]}}"))
+                .respond(200, json("{'bundling_settings_mode_params':['7','12']}"))
+                .respond(200, json("{'data':{'bundling_settings_mode_params':[]}}"));
+
+        assertEquals(Arrays.asList(7, 12),
+                manager.getOptimizationProfileById("PROF-1").getBundlingSettingsModeParams());
+        assertEquals(Arrays.asList(7, 12),
+                manager.getOptimizationProfileById("PROF-2").getBundlingSettingsModeParams());
+        assertTrue(manager.getOptimizationProfileById("PROF-3").getBundlingSettingsModeParams().isEmpty());
+    }
+
+    @Test
+    public void rejectsAnObjectInTheBundlingParameters() {
+        OptimizationProfileManager manager = manager();
+        http.respond(200, json("{'data':{'bundling_settings_mode_params':[{}]}}"));
+
+        http.expectApiException(() -> manager.getOptimizationProfileById("PROF-1"));
+    }
+
+    @Test
     public void deleteOptimizationProfileSendsDelete() throws Exception {
         OptimizationProfileManager manager = manager();
         http.respond(200, json("{'status':true}"));

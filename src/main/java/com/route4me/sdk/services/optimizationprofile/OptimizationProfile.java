@@ -1,8 +1,15 @@
 package com.route4me.sdk.services.optimizationprofile;
 
+import com.google.gson.JsonDeserializationContext;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParseException;
+import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
 import lombok.Data;
 
+import java.lang.reflect.Type;
+import java.util.ArrayList;
 import java.util.List;
 
 /** An optimization profile, as the API returns it. */
@@ -84,8 +91,13 @@ public class OptimizationProfile {
     @SerializedName("bundling_settings_mode")
     private Integer bundlingSettingsMode;
 
-    /** Bundling settings mode parameters ({@code bundling_settings_mode_params}). */
+    /**
+     * Numeric bundling parameters ({@code bundling_settings_mode_params}). Mode 3 can return field names
+     * such as {@code customer_po}. In that case the integer list is {@code null} and the rest of the profile
+     * remains available.
+     */
     @SerializedName("bundling_settings_mode_params")
+    @JsonAdapter(BundlingParametersReader.class)
     private List<Integer> bundlingSettingsModeParams;
 
     /** Bundling settings items mode ({@code bundling_settings_items_mode}). */
@@ -271,4 +283,26 @@ public class OptimizationProfile {
     /** Speed cap unit ({@code speed_cap_unit}). */
     @SerializedName("speed_cap_unit")
     private String speedCapUnit;
+
+    /** Reads integers and quoted integers, leaving a list containing field names unset. */
+    static final class BundlingParametersReader implements JsonDeserializer<List<Integer>> {
+        @Override
+        public List<Integer> deserialize(JsonElement json, Type type, JsonDeserializationContext context) {
+            if (!json.isJsonArray()) {
+                throw new JsonParseException("Expected an array of bundling parameters");
+            }
+            List<Integer> values = new ArrayList<>(json.getAsJsonArray().size());
+            for (JsonElement entry : json.getAsJsonArray()) {
+                try {
+                    values.add(context.deserialize(entry, Integer.class));
+                } catch (JsonParseException | NumberFormatException ex) {
+                    if (entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()) {
+                        return null;
+                    }
+                    throw new JsonParseException("Invalid numeric bundling parameter", ex);
+                }
+            }
+            return values;
+        }
+    }
 }
