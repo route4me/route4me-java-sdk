@@ -90,6 +90,28 @@ public class OptimizationProfileManagerTest {
     }
 
     @Test
+    public void readsProfilesInsideDataOnGetAndCreate() throws Exception {
+        OptimizationProfileManager manager = manager();
+        String wrapped = "{\"data\":" + PROFILE + "}";
+        http.respond(200, wrapped).respond(201, wrapped);
+
+        OptimizationProfile profile = manager.getOptimizationProfileById("PROF-1");
+        assertEquals("Default", profile.getProfileName());
+        assertTrue(profile.getIsDefault());
+        assertEquals(Integer.valueOf(40), profile.getMaxStopsCount());
+        assertEquals("PROF-1", manager.createOptimizationProfile(createRequest()).getOptimizationProfileId());
+    }
+
+    @Test
+    public void handlesMissingAndMalformedProfileData() throws Exception {
+        OptimizationProfileManager manager = manager();
+        http.respond(200, json("{'data':null}")).respond(200, json("{'data':[]}"));
+
+        assertNull(manager.getOptimizationProfileById("PROF-1"));
+        http.expectApiException(() -> manager.getOptimizationProfileById("PROF-1"));
+    }
+
+    @Test
     public void deleteOptimizationProfileSendsDelete() throws Exception {
         OptimizationProfileManager manager = manager();
         http.respond(200, json("{'status':true}"));

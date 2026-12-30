@@ -1,5 +1,7 @@
 package com.route4me.sdk.services.optimizationprofile;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParseException;
 import com.route4me.sdk.Manager;
 import com.route4me.sdk.RequestMethod;
 import com.route4me.sdk.exception.APIException;
@@ -67,7 +69,7 @@ public class OptimizationProfileManager extends Manager {
      */
     public OptimizationProfile getOptimizationProfileById(String profileId) throws APIException {
         URIBuilder builder = v5Builder(PROFILES_EP, profileId);
-        return this.makeRequest(RequestMethod.GET, builder, (HttpEntity) null, OptimizationProfile.class);
+        return readProfile(this.makeRequest(RequestMethod.GET, builder, (HttpEntity) null, JsonElement.class));
     }
 
     /**
@@ -82,7 +84,7 @@ public class OptimizationProfileManager extends Manager {
     public OptimizationProfile createOptimizationProfile(OptimizationProfileCreateRequest request) throws APIException {
         requireRequest(request);
         URIBuilder builder = v5Builder(PROFILES_EP);
-        return this.makeRequest(RequestMethod.POST, builder, this.gson.toJson(request), OptimizationProfile.class);
+        return readProfile(this.makeRequest(RequestMethod.POST, builder, this.gson.toJson(request), JsonElement.class));
     }
 
     /**
@@ -90,7 +92,7 @@ public class OptimizationProfileManager extends Manager {
      * https://wh.route4me.com/modules/api/v5.0/optimization-profiles/{profileId}}, with the request as the JSON body.
      *
      * @param profileId the profile ID
-     * @param request the new values
+     * @param request the values to change. Omitted settings stay unchanged.
      * @return the updated profile
      * @throws IllegalArgumentException if {@code profileId} is {@code null}, empty, {@code .} or {@code ..}, or
      *     contains {@code /}, {@code \} or {@code ;}, or {@code request} is {@code null}; nothing is sent
@@ -100,7 +102,19 @@ public class OptimizationProfileManager extends Manager {
             throws APIException {
         requireRequest(request);
         URIBuilder builder = v5Builder(PROFILES_EP, profileId);
-        return this.makeRequest(RequestMethod.PUT, builder, this.gson.toJson(request), OptimizationProfile.class);
+        return readProfile(this.makeRequest(RequestMethod.PUT, builder, this.gson.toJson(request), JsonElement.class));
+    }
+
+    /** Reads a single profile under {@code data}, accepting the flat response as well. */
+    private OptimizationProfile readProfile(JsonElement reply) throws APIException {
+        if (reply != null && reply.isJsonObject() && reply.getAsJsonObject().has("data")) {
+            reply = reply.getAsJsonObject().get("data");
+        }
+        try {
+            return this.gson.fromJson(reply, OptimizationProfile.class);
+        } catch (JsonParseException | IllegalStateException ex) {
+            throw new APIException("Could not read the optimization profile", ex);
+        }
     }
 
     /**
@@ -136,11 +150,11 @@ public class OptimizationProfileManager extends Manager {
     }
 
     /**
-     * Deletes optimization profile entities: {@code POST
+     * Deletes whole optimization profiles with {@code POST
      * https://wh.route4me.com/modules/api/v5.0/optimization-profiles/delete-entities}, with the request as the JSON
-     * body.
+     * body. The API skips the default profile.
      *
-     * @param request the IDs of the entities
+     * @param request the IDs of the profiles to delete
      * @return the answer of the API
      * @throws IllegalArgumentException if {@code request} is {@code null}; nothing is sent
      * @throws APIException if the request fails, the server answers with an error status or the answer cannot be parsed

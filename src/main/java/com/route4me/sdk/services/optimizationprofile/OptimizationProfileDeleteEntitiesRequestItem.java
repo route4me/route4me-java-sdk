@@ -3,10 +3,10 @@ package com.route4me.sdk.services.optimizationprofile;
 import com.google.gson.annotations.SerializedName;
 import lombok.Data;
 
-/** One entity to delete, in an {@link OptimizationProfileDeleteEntitiesRequest}. */
+/** One optimization profile in an {@link OptimizationProfileDeleteEntitiesRequest}. */
 @Data
 public class OptimizationProfileDeleteEntitiesRequestItem {
-    /** The ID of the optimization profile entity to delete ({@code id}). */
+    /** The ID of the whole optimization profile ({@code id}). The API skips the default profile on deletion. */
     @SerializedName("id")
     private String id;
 }
