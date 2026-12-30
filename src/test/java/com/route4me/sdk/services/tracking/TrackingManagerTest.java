@@ -1,11 +1,14 @@
 package com.route4me.sdk.services.tracking;
 
+import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.services.routing.Constants;
 import com.route4me.sdk.services.routing.DataObject;
 import com.route4me.sdk.testsupport.MockHttp;
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -154,6 +157,123 @@ public class TrackingManagerTest {
         assertEquals("1001", point.getMemberId());
         assertEquals("R4M", point.getSource());
         assertTrue(history.getMmd().containsKey("summary"));
+    }
+
+    @Test
+    public void getDeviceLocationHistoryTextKeepsEachDocumentedRepresentation() throws Exception {
+        TrackingManager manager = manager();
+        String[][] replies = {
+            {"json", "{\"data\": [ {\"lt\":40.5,\"lg\":-74.5} ]}\n", "application/json"},
+            {"xml", "<data><vehicle><point_data><p lat=\"40.5\" lng=\"-74.5\" time=\"1761040000\"/>"
+                    + "</point_data></vehicle></data>\n", "application/xml"},
+            {"csv", "timestamp,lat,lng,speed\r\n1761040000,40.5,-74.5,35\r\n", "text/csv"}
+        };
+        DeviceLocationHistoryRequest request = new DeviceLocationHistoryRequest().setRouteId(ROUTE_ID)
+                .setMemberId(3000000000L).setTimePeriod("custom").setStartDate(1761000000L)
+                .setEndDate(1761090000L).setLastPosition(false);
+        for (int i = 0; i < replies.length; i++) {
+            String[] reply = replies[i];
+            http.respond(200, reply[1], reply[2]);
+
+            assertEquals(reply[1], manager.getDeviceLocationHistoryText(request, reply[0]));
+
+            http.request(i).assertEndpoint("GET", HOST, "/api/track/get_device_location.php").assertApiKeyInQuery()
+                    .assertQuery("format", reply[0]).assertQuery("route_id", ROUTE_ID)
+                    .assertQuery("member_id", "3000000000").assertQuery("time_period", "custom")
+                    .assertQuery("start_date", "1761000000").assertQuery("end_date", "1761090000")
+                    .assertQuery("last_position", "0").assertNoBody();
+            assertNull(http.request(i).header("Content-Type"));
+        }
+        assertEquals(replies.length, http.requestCount());
+        assertEquals("custom", request.getTimePeriod());
+        assertEquals(Long.valueOf(1761000000L), request.getStartDate());
+    }
+
+    @Test
+    public void getDeviceLocationHistoryTextUsesDeclaredCharsetAndUtf8Fallback() throws Exception {
+        TrackingManager manager = manager();
+        DeviceLocationHistoryRequest request = new DeviceLocationHistoryRequest().setRouteId(ROUTE_ID)
+                .setTimePeriod("today");
+        String xml = "<data><!-- Montr\u00e9al --><vehicle><point_data/></vehicle></data>\r\n";
+        String text = "<data><!-- \u6771\u4eac --><vehicle><point_data/></vehicle></data>\n";
+        http.respondWithBytes(200, xml.getBytes(StandardCharsets.ISO_8859_1), "application/xml; charset=ISO-8859-1")
+                .respondWithBytes(200, text.getBytes(StandardCharsets.UTF_8), "application/xml")
+                .respondWithBytes(200, text.getBytes(StandardCharsets.UTF_8),
+                        "application/xml; charset=unknown-charset");
+
+        assertEquals(xml, manager.getDeviceLocationHistoryText(request, "xml"));
+        assertEquals(text, manager.getDeviceLocationHistoryText(request, "xml"));
+        assertEquals(text, manager.getDeviceLocationHistoryText(request, "xml"));
+
+        http.request(0).assertQuery("time_period", "today").assertNoQuery("start_date")
+                .assertNoQuery("end_date").assertNoQuery("member_id").assertNoQuery("last_position");
+    }
+
+    @Test
+    public void getDeviceLocationHistoryTextReturnsEmptyAndUnparsedBodies() throws Exception {
+        TrackingManager manager = manager();
+        DeviceLocationHistoryRequest request = new DeviceLocationHistoryRequest().setRouteId(ROUTE_ID);
+        http.respondWithoutBody(204).respond(200, "{not parsed as JSON\n");
+
+        assertEquals("", manager.getDeviceLocationHistoryText(request, "xml"));
+        assertEquals("{not parsed as JSON\n", manager.getDeviceLocationHistoryText(request, "json"));
+
+        http.request(0).assertNoQuery("time_period").assertNoQuery("start_date").assertNoQuery("end_date");
+    }
+
+    @Test
+    public void getDeviceLocationHistoryTextRejectsInvalidApiKeyEvenWithHttpSuccess() {
+        TrackingManager manager = manager();
+        DeviceLocationHistoryRequest request = new DeviceLocationHistoryRequest().setRouteId(ROUTE_ID);
+        http.respond(200, "Invalid API Key", "text/plain")
+                .respond(200, "Invalid API Key\r\n", "text/plain")
+                .respond(200, "Invalid API Key", "text/plain");
+
+        for (String format : Arrays.asList("json", "xml", "csv")) {
+            APIException error = http.expectApiException(() -> manager.getDeviceLocationHistoryText(request, format));
+            assertEquals("Invalid API Key", error.getMessage());
+        }
+    }
+
+    @Test
+    public void getDeviceLocationHistoryTextPreservesHttpAndTransportErrors() {
+        TrackingManager manager = manager();
+        DeviceLocationHistoryRequest request = new DeviceLocationHistoryRequest().setRouteId(ROUTE_ID);
+        http.respond(403, "History is unavailable\n", "text/plain")
+                .failNextRequest(new IOException("Connection interrupted"));
+
+        APIException denied = http.expectApiException(
+                () -> manager.getDeviceLocationHistoryText(request, "csv"));
+        APIException failed = http.expectApiException(
+                () -> manager.getDeviceLocationHistoryText(request, "xml"));
+
+        assertEquals(403, denied.getStatusCode());
+        assertEquals("GET", denied.getMethod());
+        assertEquals("History is unavailable\n", denied.getResponseBody());
+        assertTrue(denied.getUrl().contains("format=csv"));
+        assertEquals(0, failed.getStatusCode());
+        assertEquals("GET", failed.getMethod());
+        assertTrue(failed.getCause() instanceof IOException);
+        assertTrue(failed.getCause().getMessage().contains("Connection interrupted"));
+    }
+
+    @Test
+    public void getDeviceLocationHistoryTextRejectsMissingRouteAndUnsupportedFormatBeforeSending() {
+        TrackingManager manager = manager();
+        DeviceLocationHistoryRequest request = new DeviceLocationHistoryRequest().setRouteId(ROUTE_ID);
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.getDeviceLocationHistoryText(null, "json"));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.getDeviceLocationHistoryText(new DeviceLocationHistoryRequest(), "json"));
+        http.expectThrows(IllegalArgumentException.class,
+                () -> manager.getDeviceLocationHistoryText(
+                        new DeviceLocationHistoryRequest().setRouteId("  "), "json"));
+        for (String format : Arrays.asList(null, "", " ", "CSV", "txt", "yaml", "serialized", "json&other=1")) {
+            http.expectThrows(IllegalArgumentException.class,
+                    () -> manager.getDeviceLocationHistoryText(request, format));
+        }
+
+        http.assertNoRequests();
     }
 
     @Test
