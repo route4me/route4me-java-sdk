@@ -1,6 +1,7 @@
 package com.route4me.sdk.services.addressbook;
 
 import com.route4me.sdk.AsyncJob;
+import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.responses.StatusResponse;
 import com.route4me.sdk.testsupport.MockHttp;
 import org.junit.Rule;
@@ -199,6 +200,48 @@ public class AddressBookManagerV5Test {
         assertEquals(Integer.valueOf(3), page.getLastPage());
         assertEquals(Integer.valueOf(20), page.getPerPage());
         assertEquals(Arrays.asList("address_id", "address_1"), page.getFields());
+    }
+
+    @Test
+    public void emptyContactArrayReturnsAnEmptyListWithoutMetadata() throws Exception {
+        AddressBookManagerV5 manager = manager();
+        http.respond(200, "[]");
+
+        AddressBookContactsResponse page = manager.getContactsPaginated(new AddressBookContactsPaginatedQuery());
+
+        assertEquals(Collections.emptyList(), page.getResults());
+        assertNullListMetadata(page);
+    }
+
+    @Test
+    public void omittedAndExplicitlyNullEnvelopeFieldsStayNull() throws Exception {
+        AddressBookManagerV5 manager = manager();
+        String nullFields = json("{'results':null,'fields':null,'total':null,'current_page':null,"
+                + "'last_page':null,'per_page':null}");
+
+        for (String envelope : Arrays.asList("{}", nullFields)) {
+            http.respond(200, envelope);
+            AddressBookContactsResponse page = manager.getContactsPaginated(new AddressBookContactsPaginatedQuery());
+
+            assertNull(envelope, page.getResults());
+            assertNullListMetadata(page);
+        }
+    }
+
+    private static void assertNullListMetadata(AddressBookContactsResponse page) {
+        assertNull(page.getTotal());
+        assertNull(page.getFields());
+        assertNull(page.getCurrentPage());
+        assertNull(page.getLastPage());
+        assertNull(page.getPerPage());
+    }
+
+    @Test
+    public void jsonNullContactListReturnsNull() throws Exception {
+        AddressBookManagerV5 manager = manager();
+        http.respond(200, "null");
+
+        assertNull(manager.getContacts(new AddressBookContactsBodyRequest()));
     }
 
     @Test
@@ -802,8 +845,12 @@ public class AddressBookManagerV5Test {
     @Test
     public void unexpectedListAnswerBecomesApiException() {
         final AddressBookManagerV5 manager = manager();
-        http.respond(200, "\"done\"");
 
-        http.expectApiException(() -> manager.getContacts(new AddressBookContactsBodyRequest()));
+        for (String root : Arrays.asList("\"done\"", "42", "true")) {
+            http.respond(200, root);
+            APIException failure = http.expectApiException(
+                    () -> manager.getContacts(new AddressBookContactsBodyRequest()));
+            assertEquals(root, 200, failure.getStatusCode());
+        }
     }
 }
