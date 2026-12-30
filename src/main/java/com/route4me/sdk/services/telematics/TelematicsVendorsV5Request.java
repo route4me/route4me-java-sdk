@@ -1,6 +1,7 @@
 package com.route4me.sdk.services.telematics;
 
 import java.util.List;
+import java.util.Set;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -30,4 +31,11 @@ public class TelematicsVendorsV5Request {
     private Integer page;
     /** The number of vendors per page, from 1 to 500 ({@code per_page}). */
     private Integer perPage;
+
+    /**
+     * Keep only these vendor IDs on the returned page. The SDK applies this filter after the server's
+     * search and pagination. It sends no additional parameters or requests. An empty set matches no
+     * vendors and {@code null} leaves the page unchanged.
+     */
+    private Set<String> vendorIds;
 }

@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.apache.http.NameValuePair;
 import org.apache.http.client.utils.URIBuilder;
 import org.apache.http.message.BasicNameValuePair;
@@ -559,6 +560,9 @@ public class TelematicsManager extends Manager {
      * <p>This replaces the deprecated {@link #getTelematicsVendorsInfo()} and the
      * {@code searchVendorBy...} methods, whose host is retired.
      *
+     * <p>The optional vendor ID set filters this page in the SDK. An empty filtered page can still
+     * have later pages with matches. To determine when pagination ends, read the unfiltered pages.
+     *
      * @param filters the filters, or {@code null} for the whole catalog; booleans are sent
      *                as {@code 1} or {@code 0}
      * @return the matching vendors, under {@code data}
@@ -577,7 +581,14 @@ public class TelematicsManager extends Manager {
             setIfPresent(builder, "page", filters.getPage());
             setIfPresent(builder, "per_page", filters.getPerPage());
         }
-        return makeRequest(RequestMethod.GET, builder, "", TelematicsVendorsV5Response.class);
+        Set<String> ids = filters == null ? null : filters.getVendorIds();
+        TelematicsVendorsV5Response page = makeRequest(RequestMethod.GET, builder, "",
+                TelematicsVendorsV5Response.class);
+        if (ids != null && page != null && page.getData() != null) {
+            page.getData().removeIf(vendor -> vendor == null || vendor.getVendorID() == null
+                    || !ids.contains(vendor.getVendorID()));
+        }
+        return page;
     }
 
     /**

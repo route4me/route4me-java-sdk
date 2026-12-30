@@ -4,6 +4,7 @@ import com.route4me.sdk.examples.utils.ExampleInput;
 import com.route4me.sdk.exception.APIException;
 import com.route4me.sdk.services.telematics.TelematicsManager;
 import com.route4me.sdk.services.telematics.TelematicsVendorInfo;
+import com.route4me.sdk.services.telematics.TelematicsVendorsV5Request;
 import com.route4me.sdk.services.telematics.TelematicsVendorsV5Response;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -13,7 +14,7 @@ import java.util.logging.Logger;
 
 /**
  * Compares some telematics vendors side by side: it reads the vendor catalog with
- * {@link TelematicsManager#getTelematicsVendorsV5()}
+ * {@link TelematicsManager#getTelematicsVendorsV5(TelematicsVendorsV5Request)}
  * ({@code GET https://wh.route4me.com/modules/api/v5.0/telematics/vendors/all}) and prints, for each vendor ID it is
  * given, the name, whether Route4Me integrates it ({@code is_integrated}), its size and its website. The catalog has no
  * feature list per vendor; filter the catalog by feature with the {@code feature} of a
@@ -38,23 +39,21 @@ public class TelematicsVendorsFeturesComparison {
         String apiKey = System.getenv("R4M_API_KEY");
         TelematicsManager manager = new TelematicsManager(apiKey);
         try {
-            TelematicsVendorsV5Response catalog = manager.getTelematicsVendorsV5();
+            TelematicsVendorsV5Request request = new TelematicsVendorsV5Request().setVendorIds(vendorIds);
+            TelematicsVendorsV5Response catalog = manager.getTelematicsVendorsV5(request);
             if (catalog == null || catalog.getData() == null) {
                 System.out.println("The vendor catalog is empty");
                 return;
             }
             Set<String> found = new LinkedHashSet<>();
             for (TelematicsVendorInfo vendor : catalog.getData()) {
-                if (vendor == null || !vendorIds.contains(vendor.getVendorID())) {
-                    continue;
-                }
                 found.add(vendor.getVendorID());
                 System.out.println(vendor.getVendorID() + " " + vendor.getName() + ": integrated "
                         + vendor.getIsIntegrated() + ", size " + vendor.getSize() + ", " + vendor.getWebsiteURL());
             }
             for (String id : vendorIds) {
                 if (!found.contains(id)) {
-                    System.out.println(id + ": not in the catalog");
+                    System.out.println(id + ": no match on the returned page");
                 }
             }
         } catch (APIException ex) {
