@@ -1,12 +1,11 @@
 package com.route4me.sdk.examples.routes;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.route4me.sdk.examples.utils.ExampleInput;
 import com.route4me.sdk.exception.APIException;
-import com.route4me.sdk.services.routing.RouteFilterRequest;
+import com.route4me.sdk.services.routing.RouteListRequest;
 import com.route4me.sdk.services.routing.RoutingManagerV5;
+import com.route4me.sdk.services.routing.search.RouteData;
+import com.route4me.sdk.services.routing.search.RouteSearchResult;
 import java.io.IOException;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -15,9 +14,9 @@ import java.util.Arrays;
 import java.util.Collections;
 
 /**
- * Lists routes created in a date range with {@link RoutingManagerV5#getRoutesByFilter}. Set
- * {@code ROUTE_CREATED_START} and {@code ROUTE_CREATED_END} as {@code YYYY-MM-DD}, and {@code ROUTE_TIMEZONE} to
- * the time zone for those dates. The example reads the first page of up to twenty routes.
+ * Lists up to twenty routes created in a date range with {@link RoutingManagerV5#getRoutes}.
+ * Set {@code R4M_API_KEY} and {@code ROUTE_TIMEZONE}. Supply {@code ROUTE_CREATED_START} and
+ * {@code ROUTE_CREATED_END} as {@code YYYY-MM-DD} dates in that time zone.
  */
 public class GetRoutesByCreatedDate {
     public static void main(String[] args) {
@@ -41,25 +40,36 @@ public class GetRoutesByCreatedDate {
             System.err.println("ROUTE_TIMEZONE must be a valid time zone, such as America/New_York.");
             return;
         }
-        RouteFilterRequest request = new RouteFilterRequest()
-                .setFilters(Collections.<String, Object>singletonMap("created_date",
-                        Arrays.asList(start.toString(), end.toString())))
-                .setTimezone(timezone.trim())
-                .setPage(1)
-                .setPerPage(20);
-        try (RoutingManagerV5 manager = new RoutingManagerV5(System.getenv("R4M_API_KEY"))) {
-            JsonObject result = manager.getRoutesByFilter(request);
-            JsonElement data = result == null ? null : result.get("data");
-            if (data == null || !data.isJsonArray() || data.getAsJsonArray().size() == 0) {
+        String apiKey = System.getenv("R4M_API_KEY");
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            System.err.println("Set R4M_API_KEY to your API key.");
+            return;
+        }
+        try (RoutingManagerV5 manager = new RoutingManagerV5(apiKey)) {
+            RouteSearchResult result = firstPage(manager, start, end, timezone.trim());
+            if (result == null || result.getData() == null || result.getData().isEmpty()) {
                 System.out.println("No routes matched the creation-date range.");
                 return;
             }
-            JsonArray routes = data.getAsJsonArray();
-            for (JsonElement route : routes) {
-                System.out.println(route);
+            for (RouteData route : result.getData()) {
+                if (route != null) {
+                    System.out.println(route.getRouteID() + " " + route.getRouteName());
+                }
             }
         } catch (APIException | IOException e) {
             e.printStackTrace();
         }
+    }
+
+    /** Reads up to twenty routes created in the given date range and time zone. */
+    static RouteSearchResult firstPage(RoutingManagerV5 manager, LocalDate start, LocalDate end, String timezone)
+            throws APIException {
+        RouteListRequest request = new RouteListRequest()
+                .setFilters(Collections.<String, Object>singletonMap("created_date",
+                        Arrays.asList(start.toString(), end.toString())))
+                .setTimezone(timezone)
+                .setPage(1)
+                .setPerPage(20);
+        return manager.getRoutes(request);
     }
 }
